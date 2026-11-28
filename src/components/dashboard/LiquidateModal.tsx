@@ -28,7 +28,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, AlertCircle, ArrowRight, ArrowLeft } from "lucide-react";
+import { useClosedCycles, findClosedCycleForTransaction } from "@/hooks/useClosedCycles";
+import { Loader2, AlertCircle, ArrowRight, ArrowLeft, Lock } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { Plus, Trash2 } from "lucide-react";
 import { LIQUIDATION_METHODS, parseAccount, splitsRemaining, validateSplits, type PaymentSplit } from "@/lib/paymentSplit";
@@ -199,6 +200,14 @@ export function LiquidateModal({ transaction, bulkTransactionIds, onClose, onSuc
     : 0;
 
   const acctFields = { ...parseAccount(accountId), ...(method ? { payment_method: method } : {}) };
+  const { cycles: closedCycles, isTransactionCycleClosed } = useClosedCycles();
+  const sourceClosedCycle = transaction ? isTransactionCycleClosed(transaction) : null;
+  const targetClosedCycle = findClosedCycleForTransaction(closedCycles, {
+    credit_card_id: transaction?.credit_card_id || acctFields.credit_card_id || null,
+    bank_account_id: acctFields.bank_account_id || transaction?.bank_account_id || null,
+    payment_date: paymentDate,
+  });
+  const closedCycle = sourceClosedCycle || targetClosedCycle;
   const canSplit = !isBulk && seriesScope === "only";
   const splitError = splitMode && canSplit ? validateSplits(finalAmountNum, splits) : null;
   const startSplit = () => {
@@ -213,7 +222,7 @@ export function LiquidateModal({ transaction, bulkTransactionIds, onClose, onSuc
     setSplits((prev) => prev.map((p, idx) => (idx === i ? { ...p, ...patch } : p)));
 
   const handleNext = () => {
-    if (splitError) return;
+    if (splitError || closedCycle) return;
     if (hasDifference) {
       setStep(2);
     } else {
@@ -223,6 +232,14 @@ export function LiquidateModal({ transaction, bulkTransactionIds, onClose, onSuc
 
   const handleLiquidate = async () => {
     if (!transaction || !user) return;
+    if (closedCycle) {
+      toast({
+        title: "Mês fechado",
+        description: `Fechado em ${new Date(closedCycle.closed_at).toLocaleDateString("pt-BR")}. Reabra o mês para dar baixa.`,
+        variant: "destructive",
+      });
+      return;
+    }
 
     setSaving(true);
     const useSplit = splitMode && canSplit && splits.length > 0;
@@ -880,7 +897,15 @@ export function LiquidateModal({ transaction, bulkTransactionIds, onClose, onSuc
           </div>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="flex-col sm:flex-row gap-2">
+          {closedCycle && (
+            <div className="w-full rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive flex items-center gap-2 mb-1">
+              <Lock className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Mês fechado em {new Date(closedCycle.closed_at).toLocaleDateString("pt-BR")}. Reabra o mês para dar baixa neste lançamento.
+              </span>
+            </div>
+          )}
           {step === 2 && (
             <Button variant="outline" onClick={() => setStep(1)} disabled={saving} className="gap-1.5 mr-auto">
               <ArrowLeft className="h-3.5 w-3.5" /> Voltar
@@ -890,7 +915,7 @@ export function LiquidateModal({ transaction, bulkTransactionIds, onClose, onSuc
             Cancelar
           </Button>
           {step === 1 ? (
-            <Button onClick={handleNext} disabled={saving || !!splitError} className="gap-1.5">
+            <Button onClick={handleNext} disabled={saving || !!splitError || !!closedCycle} className="gap-1.5">
               {hasDifference ? (
                 <>Próximo <ArrowRight className="h-3.5 w-3.5" /></>
               ) : (
@@ -901,7 +926,7 @@ export function LiquidateModal({ transaction, bulkTransactionIds, onClose, onSuc
               )}
             </Button>
           ) : (
-            <Button onClick={handleLiquidate} disabled={saving}>
+            <Button onClick={handleLiquidate} disabled={saving || !!closedCycle}>
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Confirmar Liquidação
             </Button>

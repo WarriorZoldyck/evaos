@@ -168,13 +168,16 @@ interface TransactionRowProps {
   onToggleSelect?: (id: string) => void;
   selectionMode?: boolean;
   transferPeerAccount?: Map<string, { name: string; direction: "to" | "from" }>;
+  isTransactionCycleClosed?: (tx: Transaction) => ClosedCycle | null;
 }
 
 function TransactionRow({
   t, categories, allCategories, bankAccounts, wallets, creditCards, suppliers, clients,
   onEdit, onDuplicate, onDelete, onLiquidate, onViewDetails, indented,
-  isSelected, onToggleSelect, selectionMode, transferPeerAccount,
+  isSelected, onToggleSelect, selectionMode, transferPeerAccount, isTransactionCycleClosed,
 }: TransactionRowProps) {
+  const closedCycle = isTransactionCycleClosed ? isTransactionCycleClosed(t) : null;
+  const isCycleClosed = !!closedCycle;
   const { getCategoryHierarchy } = useCategoryHelpers(categories, allCategories);
   const installment = getInstallmentLabel(t);
   const categoryParts = getCategoryHierarchy(t);
@@ -331,7 +334,7 @@ function TransactionRow({
             <Eye className="mr-2 h-4 w-4" />
             Ver Detalhes
           </DropdownMenuItem>
-          {!reconciled && (
+          {!reconciled && !isCycleClosed && (
             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(t); }}>
               <Edit className="mr-2 h-4 w-4" />
               Editar
@@ -341,19 +344,25 @@ function TransactionRow({
             <Copy className="mr-2 h-4 w-4" />
             Duplicar
           </DropdownMenuItem>
-          {t.status === "Pendente" && !reconciled && !t.credit_card_id && (
+          {t.status === "Pendente" && !reconciled && !isCycleClosed && !t.credit_card_id && (
             <DropdownMenuItem onClick={() => onLiquidate(t)}>
               <CheckCircle2 className="mr-2 h-4 w-4" />
               Liquidar
             </DropdownMenuItem>
           )}
-          {!reconciled && (
+          {!reconciled && !isCycleClosed && (
             <DropdownMenuItem
               onClick={() => onDelete(t)}
               className="text-destructive focus:text-destructive"
             >
               <Trash2 className="mr-2 h-4 w-4" />
               Excluir
+            </DropdownMenuItem>
+          )}
+          {isCycleClosed && (
+            <DropdownMenuItem disabled className="text-xs opacity-70">
+              <Lock className="mr-2 h-3.5 w-3.5" />
+              Mês fechado — reabra para editar ou dar baixa
             </DropdownMenuItem>
           )}
           {reconciled && (
@@ -618,7 +627,7 @@ export function TransactionTable({
   const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const selectionMode = selectedIds.size > 0;
-  const { isCardCycleClosed, closeCycle, reopenCycle } = useClosedCycles();
+  const { isCardCycleClosed, isTransactionCycleClosed, closeCycle, reopenCycle } = useClosedCycles();
 
   const handleCloseCardCycle = async (cardId: string, cycleKey: string, label: string) => {
     if (!confirm(`Fechar fatura ${label}? Nenhum lançamento poderá entrar ou sair até você reabrir.`)) return;
@@ -864,7 +873,7 @@ export function TransactionTable({
     );
   }
 
-  const rowProps = { categories, allCategories, bankAccounts, wallets, creditCards, suppliers, clients, onEdit, onDuplicate, onDelete, onLiquidate, onViewDetails, selectionMode, onToggleSelect: toggleSelect, transferPeerAccount };
+  const rowProps = { categories, allCategories, bankAccounts, wallets, creditCards, suppliers, clients, onEdit, onDuplicate, onDelete, onLiquidate, onViewDetails, selectionMode, onToggleSelect: toggleSelect, transferPeerAccount, isTransactionCycleClosed };
 
   // Client-side pagination over grouped renderItems so a fatura never gets
   // split across pages. Each fatura group counts as a single item.
@@ -1078,9 +1087,15 @@ export function TransactionTable({
                   typeFilterActive={typeFilterActive}
                   txCount={hierarchy.allTransactions.length}
                   reconciledCount={hierarchy.allTransactions.filter((t) => t.is_reconciled).length}
+                  closed={
+                    hierarchy.childGroups.length > 0 &&
+                    hierarchy.childGroups.every((cg) => cg.underlyingCardId && cg.cycleKey && isCardCycleClosed(cg.underlyingCardId, cg.cycleKey))
+                      ? isCardCycleClosed(hierarchy.childGroups[0].underlyingCardId!, hierarchy.childGroups[0].cycleKey!)
+                      : null
+                  }
                   onToggle={() => toggleCard(`parent-${hierarchy.parentCardId}`)}
                   onLiquidate={() => {
-                    const firstPending = hierarchy.allTransactions.find((tx) => tx.status === "Pendente");
+                    const firstPending = hierarchy.allTransactions.find((tx) => tx.status === "Pendente" && !isTransactionCycleClosed(tx));
                     if (firstPending) onLiquidate(firstPending);
                   }}
                 />
