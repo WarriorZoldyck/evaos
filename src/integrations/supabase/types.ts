@@ -3492,6 +3492,7 @@ export type Database = {
         Args: { _count: number; _label: string; _owner: string; _total: number }
         Returns: undefined
       }
+      owns_clinic_user: { Args: { _cid: string }; Returns: boolean }
       purge_old_hub_audit_log: { Args: never; Returns: number }
       subscription_access_ok: { Args: { _uid: string }; Returns: boolean }
     }
