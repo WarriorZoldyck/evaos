@@ -30,6 +30,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
+import { useClosedCycles, findClosedCycleForTransaction } from "@/hooks/useClosedCycles";
 import {
   Loader2,
   CreditCard,
@@ -37,6 +38,7 @@ import {
   ChevronRight,
   AlertTriangle,
   ArrowRight,
+  Lock,
 } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -301,6 +303,32 @@ export function CreditCardBillPaymentModal({
   }, [pendingTotal, open, loadingBill]);
 
 
+  const { cycles: closedCycles, isCardCycleClosed, isTransactionCycleClosed } = useClosedCycles();
+  const billClosedCycle = useMemo(() => {
+    if (!creditCard) return null;
+    if (dueDate) {
+      const byDue = isCardCycleClosed(creditCard.id, format(dueDate, "yyyy-MM"));
+      if (byDue) return byDue;
+    }
+    for (const t of billTransactions) {
+      if (t.status === "Pendente") {
+        const c = isTransactionCycleClosed(t);
+        if (c) return c;
+      }
+    }
+    return null;
+  }, [creditCard, dueDate, billTransactions, isCardCycleClosed, isTransactionCycleClosed]);
+
+  const targetClosedCycle = useMemo(() => {
+    return findClosedCycleForTransaction(closedCycles, {
+      credit_card_id: creditCard?.id || null,
+      bank_account_id: accountId || null,
+      payment_date: paymentDate,
+    });
+  }, [closedCycles, creditCard, accountId, paymentDate]);
+
+  const closedCycle = billClosedCycle || targetClosedCycle;
+
   const navigateMonth = (delta: number) => {
     setReferenceDate((prev) => addMonths(prev, delta));
   };
@@ -319,6 +347,14 @@ export function CreditCardBillPaymentModal({
 
   const handleConfirmPayment = async () => {
     if (!creditCard || !user) return;
+    if (closedCycle) {
+      toast({
+        title: "Mês fechado",
+        description: `Fechado em ${new Date(closedCycle.closed_at).toLocaleDateString("pt-BR")}. Reabra o mês para pagar esta fatura.`,
+        variant: "destructive",
+      });
+      return;
+    }
     setSaving(true);
 
     try {
@@ -848,6 +884,14 @@ export function CreditCardBillPaymentModal({
         </div>
 
         <DialogFooter className="flex-col sm:flex-row gap-2 border-t border-border p-4">
+          {closedCycle && (
+            <div className="w-full rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive flex items-center gap-2">
+              <Lock className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Mês fechado em {new Date(closedCycle.closed_at).toLocaleDateString("pt-BR")}. Reabra o mês para pagar esta fatura.
+              </span>
+            </div>
+          )}
 
           {step === "review" && (
             <>
@@ -856,7 +900,7 @@ export function CreditCardBillPaymentModal({
               </Button>
               <Button
                 onClick={handleProceedToPayment}
-                disabled={billTransactions.length === 0 || pendingCount === 0}
+                disabled={billTransactions.length === 0 || pendingCount === 0 || !!billClosedCycle}
               >
                 Pagar Fatura
                 <ArrowRight className="ml-2 h-4 w-4" />
@@ -868,7 +912,7 @@ export function CreditCardBillPaymentModal({
               <Button variant="outline" onClick={() => setStep("review")}>
                 Voltar
               </Button>
-              <Button onClick={handleProceedToDifference} disabled={paymentValue <= 0}>
+              <Button onClick={handleProceedToDifference} disabled={paymentValue <= 0 || !!closedCycle}>
                 {paymentType === "full" ? "Confirmar Pagamento" : "Continuar"}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
@@ -879,7 +923,7 @@ export function CreditCardBillPaymentModal({
               <Button variant="outline" onClick={() => setStep("payment")} disabled={saving}>
                 Voltar
               </Button>
-              <Button onClick={handleConfirmPayment} disabled={saving}>
+              <Button onClick={handleConfirmPayment} disabled={saving || !!closedCycle}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Confirmar Pagamento
               </Button>
