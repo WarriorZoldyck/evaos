@@ -38,3 +38,17 @@ export function buildImportFingerprint(input: FingerprintInput): string {
   const desc = normalizeDescriptionForFingerprint(input.description);
   return `${input.accountKey}|${input.date}|${amount}|${type}|${desc}`;
 }
+
+/** Preserve identical statement occurrences without losing reimport stability.
+ * The first occurrence keeps the legacy key for already-imported statements.
+ * Build over ALL source rows, before filtering the user's create/link choices.
+ */
+export function buildStatementFingerprints(inputs: FingerprintInput[]): string[] {
+  const occurrences = new Map<string, number>();
+  return inputs.map((input) => {
+    const base = buildImportFingerprint(input);
+    const occurrence = (occurrences.get(base) ?? 0) + 1;
+    occurrences.set(base, occurrence);
+    return occurrence === 1 ? base : `${base}|occurrence:${occurrence}`;
+  });
+}

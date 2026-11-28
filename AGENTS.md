@@ -1,5 +1,7 @@
 # Security boundaries
 
+- Statement fingerprints must distinguish identical occurrences across all source rows and reuse those keys for dedupe, creation and grouped links; legitimate repeated bank movements must not collide on import.
+
 - Installment card receipts reuse PaymentMethodFields and MdrInfoCard; keep modality selection mounted while choosing a terminal so the method and terminal cannot reset each other.
 
 - Edge functions must validate caller authority before privileged writes; shared access guards centralize secret, company-owner and document-path checks to prevent cross-tenant access.

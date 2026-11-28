@@ -37,7 +37,7 @@ import {
 } from "@/lib/import/grouping";
 import { calculateCreditCardBillTotal, filterCreditCardBillScope, descriptionSimilarity, AUTO_LINK_MIN_SIMILARITY, type CandidateTx } from "@/lib/import/matching";
 import { getCreditCardDueDate } from "@/lib/creditCardDueDate";
-import { buildImportFingerprint } from "@/lib/import/fingerprint";
+import { buildStatementFingerprints } from "@/lib/import/fingerprint";
 import { detectInternalTransfer, type TransferAccountRef } from "@/lib/import/transferDetect";
 import { ReconcileStep } from "./import/ReconcileStep";
 
@@ -1415,15 +1415,13 @@ export function ImportStatementModal({
       return;
     }
     let cancelled = false;
-    const fps = rows.map((r) =>
-      buildImportFingerprint({
+    const fps = buildStatementFingerprints(rows.map((r) => ({
         accountKey: targetBankAccount,
         date: r.date,
         amount: r.amount,
         type: r.type,
         description: r.description,
-      }),
-    );
+      })));
     (async () => {
       const found = new Set<string>();
       // Consulta em blocos para não estourar o tamanho da URL.
@@ -1881,15 +1879,13 @@ export function ImportStatementModal({
   const rowFingerprints = useMemo(() => {
     if (importType !== "debito" || !targetBankAccount) return {} as Record<number, string>;
     const out: Record<number, string> = {};
-    rows.forEach((r, i) => {
-      out[i] = buildImportFingerprint({
+    buildStatementFingerprints(rows.map((r) => ({
         accountKey: targetBankAccount,
         date: r.date,
         amount: r.amount,
         type: r.type,
         description: r.description,
-      });
-    });
+      }))).forEach((fp, i) => { out[i] = fp; });
     return out;
   }, [rows, importType, targetBankAccount]);
 
@@ -2152,13 +2148,7 @@ export function ImportStatementModal({
       // colidir com o índice único.
       const importFingerprint =
         importType === "debito" && targetBankAccount && !duplicateRows.has(realIdx)
-          ? buildImportFingerprint({
-              accountKey: targetBankAccount,
-              date: r.date,
-              amount: r.amount,
-              type: r.type,
-              description: r.description,
-            })
+          ? rowFingerprints[realIdx] ?? null
           : null;
 
       // Fase 2B — transferência interna sugerida e não desfeita pelo usuário.

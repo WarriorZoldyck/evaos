@@ -1,5 +1,10 @@
 # Security hardening
 
+## May statement reconciliation
+- [x] Investigate the empty-month duplicate warning; identical statement rows collide on the import fingerprint.
+- [ ] Distinguish repeated occurrences consistently in dedupe, creation and grouped reconciliation; run import regressions.
+- [ ] Verify authenticated import for Paula; blocked by unavailable managed session on external Supabase.
+
 ## Card installment form
 - [x] Restore terminal selection and existing MDR/receipt details inside installments, preserving the cash-payment flow.
 - [x] Run installment regressions: 24 tests pass, including terminal/account persistence and installment-specific MDR; preview build OK.
