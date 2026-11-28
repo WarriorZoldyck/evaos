@@ -14,6 +14,530 @@ export type Database = {
   }
   public: {
     Tables: {
+      agenda_appointment_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          appointment_id: string
+          clinic_id: string
+          created_at: string
+          from_status: Database["public"]["Enums"]["agenda_appt_status"] | null
+          id: number
+          payload: Json
+          to_status: Database["public"]["Enums"]["agenda_appt_status"] | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          appointment_id: string
+          clinic_id: string
+          created_at?: string
+          from_status?: Database["public"]["Enums"]["agenda_appt_status"] | null
+          id?: never
+          payload?: Json
+          to_status?: Database["public"]["Enums"]["agenda_appt_status"] | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          appointment_id?: string
+          clinic_id?: string
+          created_at?: string
+          from_status?: Database["public"]["Enums"]["agenda_appt_status"] | null
+          id?: never
+          payload?: Json
+          to_status?: Database["public"]["Enums"]["agenda_appt_status"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_appointment_events_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointment_events_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_patient_my_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointment_events_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_appointment_requests: {
+        Row: {
+          appointment_id: string
+          clinic_id: string
+          created_at: string
+          id: string
+          note: string | null
+          patient_id: string
+          preferred_date: string | null
+          preferred_period: string | null
+          request_type: string
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+        }
+        Insert: {
+          appointment_id: string
+          clinic_id: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          patient_id: string
+          preferred_date?: string | null
+          preferred_period?: string | null
+          request_type: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+        }
+        Update: {
+          appointment_id?: string
+          clinic_id?: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          patient_id?: string
+          preferred_date?: string | null
+          preferred_period?: string | null
+          request_type?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_appointment_requests_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointment_requests_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_patient_my_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointment_requests_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_appointments: {
+        Row: {
+          chair_id: string
+          clinic_id: string
+          clinical_notes: string | null
+          created_at: string
+          created_by: string | null
+          dentist_id: string
+          ends_at: string
+          id: string
+          is_overbook: boolean
+          kind: Database["public"]["Enums"]["agenda_appt_kind"]
+          overbook_authorized_by: string | null
+          overbook_reason: string | null
+          patient_id: string
+          procedure: string
+          reception_notes: string | null
+          source: string
+          starts_at: string
+          status: Database["public"]["Enums"]["agenda_appt_status"]
+          updated_at: string
+        }
+        Insert: {
+          chair_id: string
+          clinic_id: string
+          clinical_notes?: string | null
+          created_at?: string
+          created_by?: string | null
+          dentist_id: string
+          ends_at: string
+          id?: string
+          is_overbook?: boolean
+          kind?: Database["public"]["Enums"]["agenda_appt_kind"]
+          overbook_authorized_by?: string | null
+          overbook_reason?: string | null
+          patient_id: string
+          procedure: string
+          reception_notes?: string | null
+          source?: string
+          starts_at: string
+          status?: Database["public"]["Enums"]["agenda_appt_status"]
+          updated_at?: string
+        }
+        Update: {
+          chair_id?: string
+          clinic_id?: string
+          clinical_notes?: string | null
+          created_at?: string
+          created_by?: string | null
+          dentist_id?: string
+          ends_at?: string
+          id?: string
+          is_overbook?: boolean
+          kind?: Database["public"]["Enums"]["agenda_appt_kind"]
+          overbook_authorized_by?: string | null
+          overbook_reason?: string | null
+          patient_id?: string
+          procedure?: string
+          reception_notes?: string | null
+          source?: string
+          starts_at?: string
+          status?: Database["public"]["Enums"]["agenda_appt_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_appointments_chair_id_fkey"
+            columns: ["chair_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_chairs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointments_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointments_dentist_id_fkey"
+            columns: ["dentist_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_dentists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_blocks: {
+        Row: {
+          chair_id: string | null
+          clinic_id: string
+          created_at: string
+          created_by: string | null
+          dentist_id: string | null
+          ends_at: string
+          id: string
+          kind: Database["public"]["Enums"]["agenda_block_kind"]
+          reason: string
+          scope: Database["public"]["Enums"]["agenda_block_scope"]
+          starts_at: string
+        }
+        Insert: {
+          chair_id?: string | null
+          clinic_id: string
+          created_at?: string
+          created_by?: string | null
+          dentist_id?: string | null
+          ends_at: string
+          id?: string
+          kind?: Database["public"]["Enums"]["agenda_block_kind"]
+          reason: string
+          scope: Database["public"]["Enums"]["agenda_block_scope"]
+          starts_at: string
+        }
+        Update: {
+          chair_id?: string | null
+          clinic_id?: string
+          created_at?: string
+          created_by?: string | null
+          dentist_id?: string | null
+          ends_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["agenda_block_kind"]
+          reason?: string
+          scope?: Database["public"]["Enums"]["agenda_block_scope"]
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_blocks_chair_id_fkey"
+            columns: ["chair_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_chairs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_blocks_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_blocks_dentist_id_fkey"
+            columns: ["dentist_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_dentists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_chairs: {
+        Row: {
+          active: boolean
+          clinic_id: string
+          color: string
+          created_at: string
+          id: string
+          name: string
+          room: string | null
+        }
+        Insert: {
+          active?: boolean
+          clinic_id: string
+          color?: string
+          created_at?: string
+          id?: string
+          name: string
+          room?: string | null
+        }
+        Update: {
+          active?: boolean
+          clinic_id?: string
+          color?: string
+          created_at?: string
+          id?: string
+          name?: string
+          room?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_chairs_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_clinic_members: {
+        Row: {
+          active: boolean
+          allowed_dentists: string[] | null
+          clinic_id: string
+          created_at: string
+          dentist_id: string | null
+          id: string
+          patient_id: string | null
+          role: Database["public"]["Enums"]["agenda_member_role"]
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          allowed_dentists?: string[] | null
+          clinic_id: string
+          created_at?: string
+          dentist_id?: string | null
+          id?: string
+          patient_id?: string | null
+          role: Database["public"]["Enums"]["agenda_member_role"]
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          allowed_dentists?: string[] | null
+          clinic_id?: string
+          created_at?: string
+          dentist_id?: string | null
+          id?: string
+          patient_id?: string | null
+          role?: Database["public"]["Enums"]["agenda_member_role"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_clinic_members_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_clinic_members_dentist_id_fkey"
+            columns: ["dentist_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_dentists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_clinics: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          settings: Json
+          timezone: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          settings?: Json
+          timezone?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          settings?: Json
+          timezone?: string
+        }
+        Relationships: []
+      }
+      agenda_dentist_work_hours: {
+        Row: {
+          dentist_id: string
+          end_time: string
+          id: string
+          start_time: string
+          weekday: number
+        }
+        Insert: {
+          dentist_id: string
+          end_time: string
+          id?: string
+          start_time: string
+          weekday: number
+        }
+        Update: {
+          dentist_id?: string
+          end_time?: string
+          id?: string
+          start_time?: string
+          weekday?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_dentist_work_hours_dentist_id_fkey"
+            columns: ["dentist_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_dentists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_dentists: {
+        Row: {
+          active: boolean
+          clinic_id: string
+          color: string
+          created_at: string
+          cro: string | null
+          default_chair_id: string | null
+          id: string
+          name: string
+          short_name: string | null
+          specialty: string | null
+        }
+        Insert: {
+          active?: boolean
+          clinic_id: string
+          color?: string
+          created_at?: string
+          cro?: string | null
+          default_chair_id?: string | null
+          id?: string
+          name: string
+          short_name?: string | null
+          specialty?: string | null
+        }
+        Update: {
+          active?: boolean
+          clinic_id?: string
+          color?: string
+          created_at?: string
+          cro?: string | null
+          default_chair_id?: string | null
+          id?: string
+          name?: string
+          short_name?: string | null
+          specialty?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_dentists_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_dentists_default_chair_id_fkey"
+            columns: ["default_chair_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_chairs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_waitlist: {
+        Row: {
+          clinic_id: string
+          created_at: string
+          dentist_id: string | null
+          id: string
+          notes: string | null
+          patient_id: string
+          preferred_period: string | null
+          procedure: string
+        }
+        Insert: {
+          clinic_id: string
+          created_at?: string
+          dentist_id?: string | null
+          id?: string
+          notes?: string | null
+          patient_id: string
+          preferred_period?: string | null
+          procedure: string
+        }
+        Update: {
+          clinic_id?: string
+          created_at?: string
+          dentist_id?: string | null
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          preferred_period?: string | null
+          procedure?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_waitlist_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_waitlist_dentist_id_fkey"
+            columns: ["dentist_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_dentists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_pending_transactions: {
         Row: {
           ai_response_message: string | null
@@ -2834,9 +3358,66 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      agenda_patient_my_appointments: {
+        Row: {
+          clinic_id: string | null
+          dentist_id: string | null
+          dentist_name: string | null
+          dentist_specialty: string | null
+          ends_at: string | null
+          id: string | null
+          patient_id: string | null
+          procedure: string | null
+          starts_at: string | null
+          status: Database["public"]["Enums"]["agenda_appt_status"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_appointments_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointments_dentist_id_fkey"
+            columns: ["dentist_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_dentists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
+      agenda_can_edit_dentist: {
+        Args: { p_clinic: string; p_dentist: string }
+        Returns: boolean
+      }
+      agenda_can_view_dentist: {
+        Args: { p_clinic: string; p_dentist: string }
+        Returns: boolean
+      }
+      agenda_member_of: {
+        Args: { p_clinic: string }
+        Returns: {
+          active: boolean
+          allowed_dentists: string[] | null
+          clinic_id: string
+          created_at: string
+          dentist_id: string | null
+          id: string
+          patient_id: string | null
+          role: Database["public"]["Enums"]["agenda_member_role"]
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "agenda_clinic_members"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       check_eva_subscriber_by_email: { Args: { _email: string }; Returns: Json }
       compute_cycle_key: { Args: { payment_date: string }; Returns: string }
       enforce_subscription_delinquency: { Args: never; Returns: number }
@@ -2916,6 +3497,23 @@ export type Database = {
     }
     Enums: {
       account_type: "Conta Corrente" | "Poupança"
+      agenda_appt_kind: "consulta" | "retorno" | "encaixe"
+      agenda_appt_status:
+        | "agendado"
+        | "confirmado"
+        | "recepcao"
+        | "atendimento"
+        | "concluido"
+        | "faltou"
+        | "cancelado"
+      agenda_block_kind:
+        | "bloqueio"
+        | "folga"
+        | "feriado"
+        | "intervalo"
+        | "manutencao"
+      agenda_block_scope: "clinic" | "dentist" | "chair"
+      agenda_member_role: "admin" | "dentist" | "reception" | "patient"
       bank_account_type: "Conta Corrente" | "Poupança"
       recurring_frequency: "monthly" | "weekly" | "yearly"
       transaction_status: "Pendente" | "Pago"
@@ -3048,6 +3646,25 @@ export const Constants = {
   public: {
     Enums: {
       account_type: ["Conta Corrente", "Poupança"],
+      agenda_appt_kind: ["consulta", "retorno", "encaixe"],
+      agenda_appt_status: [
+        "agendado",
+        "confirmado",
+        "recepcao",
+        "atendimento",
+        "concluido",
+        "faltou",
+        "cancelado",
+      ],
+      agenda_block_kind: [
+        "bloqueio",
+        "folga",
+        "feriado",
+        "intervalo",
+        "manutencao",
+      ],
+      agenda_block_scope: ["clinic", "dentist", "chair"],
+      agenda_member_role: ["admin", "dentist", "reception", "patient"],
       bank_account_type: ["Conta Corrente", "Poupança"],
       recurring_frequency: ["monthly", "weekly", "yearly"],
       transaction_status: ["Pendente", "Pago"],
