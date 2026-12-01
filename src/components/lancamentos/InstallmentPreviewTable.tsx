@@ -47,6 +47,7 @@ import {
   AVAILABLE_PAYMENT_MODALITIES,
   computeTerminalBatchReceivables,
   installmentSplitsRemaining,
+  resolveDefaultInstallmentStatus,
   validateInstallmentSplits,
   type InstallmentSplitPart,
 } from "@/lib/installmentPaymentSplits";
@@ -240,11 +241,12 @@ export function InstallmentPreviewTable({
     for (const inst of installments) {
       const cur = customPayments[inst.number];
       if (cur && cur.length > 1) { next[inst.number] = cur; continue; }
-      if (cur && cur.length === 1 && cur[0].method === m && Math.abs(cur[0].amount - inst.amount) < 0.005 && (cur[0].account || !acc)) {
+      const expectedStatus = getInstallmentStatus(inst.number, inst.date);
+      if (cur && cur.length === 1 && cur[0].method === m && Math.abs(cur[0].amount - inst.amount) < 0.005 && (cur[0].account || !acc) && cur[0].status === expectedStatus) {
         next[inst.number] = cur;
       } else {
         changed = true;
-        next[inst.number] = [{ method: m, account: cur?.[0]?.method === m && cur[0].account ? cur[0].account : acc, amount: inst.amount, status: getInstallmentStatus(inst.number) }];
+        next[inst.number] = [{ method: m, account: cur?.[0]?.method === m && cur[0].account ? cur[0].account : acc, amount: inst.amount, status: expectedStatus }];
       }
     }
     if (Object.keys(customPayments).length !== installments.length) changed = true;
@@ -252,7 +254,7 @@ export function InstallmentPreviewTable({
       onCustomPaymentsChange(next);
       if (onFlexiblePaymentEnabledChange && !flexiblePaymentEnabled) onFlexiblePaymentEnabledChange(true);
     }
-  }, [selectedModalities, installments, modalitiesConfig, showInstallmentRows]);
+  }, [selectedModalities, installments, modalitiesConfig, showInstallmentRows, mainStatus, customStatuses]);
 
   const total = useMemo(
     () => installments.reduce((sum, inst) => sum + inst.amount, 0),
@@ -287,13 +289,18 @@ export function InstallmentPreviewTable({
   };
 
   // Status de cada parcela:
-  // Parcela 1 herda o status do formulário (ex: "Pago" se foi Pix ou pago na hora)
-  // Parcela 2, 3... DEVEM vir como "Pendente" por padrão!
-  const getInstallmentStatus = (instNumber: number): "Pendente" | "Pago" => {
-    if (customStatuses[instNumber]) {
-      return customStatuses[instNumber];
-    }
-    return instNumber === 1 ? (mainStatus || "Pendente") : "Pendente";
+  // Só nasce "Pago" se a data da parcela for a data de hoje e a 1ª parcela herdar mainStatus="Pago".
+  // Qualquer parcela fora da data do dia nasce "Pendente".
+  const getInstallmentStatus = (instNumber: number, instDate?: Date): "Pendente" | "Pago" => {
+    const todayISO = format(new Date(), "yyyy-MM-dd");
+    const instDateISO = format(instDate ?? paymentDate, "yyyy-MM-dd");
+    return resolveDefaultInstallmentStatus({
+      instNumber,
+      installmentDateISO: instDateISO,
+      todayISO,
+      mainStatus,
+      customStatus: customStatuses[instNumber],
+    });
   };
 
   const handleStatusChange = (instNumber: number, newStatus: "Pendente" | "Pago") => {
@@ -453,10 +460,20 @@ export function InstallmentPreviewTable({
 
         nextAmounts[instNum] = Math.max(0, instAmount);
 
-        // Status: 1ª parcela herda o status do formulário (ex: "Pago" se foi Pix ou pago na hora),
-        // enquanto as parcelas 2 em diante são sempre "Pendente" por padrão!
-        const status: "Pendente" | "Pago" =
-          instNum === 1 ? (mainStatus || "Pendente") : "Pendente";
+        // Vencimentos da modalidade: 1º vencimento + intervalo próprio
+        const base = cfg.firstDate ?? paymentDate;
+        const instDate = cfg.intervalDays && cfg.intervalDays > 0
+          ? addDays(base, i * cfg.intervalDays)
+          : addMonths(base, i);
+        nextDates[instNum] = instDate;
+
+        // Status: só nasce "Pago" se a data da parcela for a data de hoje e instNum === 1 com mainStatus="Pago".
+        const status = resolveDefaultInstallmentStatus({
+          instNumber: instNum,
+          installmentDateISO: format(instDate, "yyyy-MM-dd"),
+          todayISO: format(new Date(), "yyyy-MM-dd"),
+          mainStatus,
+        });
 
         nextStatuses[instNum] = status;
 
@@ -470,12 +487,6 @@ export function InstallmentPreviewTable({
             status,
           },
         ];
-
-        // Vencimentos da modalidade: 1º vencimento + intervalo próprio
-        const base = cfg.firstDate ?? paymentDate;
-        nextDates[instNum] = cfg.intervalDays && cfg.intervalDays > 0
-          ? addDays(base, i * cfg.intervalDays)
-          : addMonths(base, i);
 
         currentInstIndex++;
       }
@@ -669,7 +680,7 @@ export function InstallmentPreviewTable({
             .map((p) => (p.account ? accountLabel(p.account) : isCardMethod(p.method) ? "Falta maquininha" : "Falta conta"))
             .join(" + "),
           hasMissingAccount: nonTerminalParts.some((p) => !p.account),
-          status: getInstallmentStatus(inst.number),
+          status: getInstallmentStatus(inst.number, inst.date),
           amount: rowAmount,
         });
       }

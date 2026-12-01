@@ -69,7 +69,7 @@ describe("parcela com várias formas de pagamento", () => {
   });
 });
 
-import { computeTerminalBatchReceivables, terminalReceivable as _tr, validateInstallmentSplits as _vs } from "./installmentPaymentSplits";
+import { computeTerminalBatchReceivables, resolveDefaultInstallmentStatus, terminalReceivable as _tr, validateInstallmentSplits as _vs } from "./installmentPaymentSplits";
 describe("cartão combinado com maquininha", () => {
   const term = { debit_rate: 1.5, credit_rate: 3.19, settlement_days_debit: 1, settlement_days_credit: 30, rates_info: JSON.stringify([{ installments: 3, rate: 5 }]) };
   const termAntecipado = { debit_rate: 1.5, credit_rate: 3.19, settlement_days_debit: 1, settlement_days_credit: 1, rates_info: JSON.stringify([{ installments: 10, rate: 10 }]) };
@@ -110,5 +110,47 @@ describe("cartão combinado com maquininha", () => {
   it("cartão sem maquininha bloqueia", () => {
     expect(_vs(100, [{ method: "Cartão de Crédito", account: "", amount: 100 }])).toBe("Escolha a maquininha do cartão.");
     expect(_vs(100, [{ method: "Cartão de Crédito", account: "terminal:x", amount: 100 }])).toBeNull();
+  });
+});
+
+describe("resolveDefaultInstallmentStatus", () => {
+  it("marca como Pendente qualquer parcela fora da data do dia mesmo em PIX (mainStatus=Pago)", () => {
+    expect(
+      resolveDefaultInstallmentStatus({
+        instNumber: 1,
+        installmentDateISO: "2026-12-10",
+        todayISO: "2026-12-01",
+        mainStatus: "Pago",
+      }),
+    ).toBe("Pendente");
+
+    expect(
+      resolveDefaultInstallmentStatus({
+        instNumber: 2,
+        installmentDateISO: "2027-01-01",
+        todayISO: "2026-12-01",
+        mainStatus: "Pago",
+      }),
+    ).toBe("Pendente");
+  });
+
+  it("permite 1ª parcela como Pago apenas quando a data é hoje", () => {
+    expect(
+      resolveDefaultInstallmentStatus({
+        instNumber: 1,
+        installmentDateISO: "2026-12-01",
+        todayISO: "2026-12-01",
+        mainStatus: "Pago",
+      }),
+    ).toBe("Pago");
+
+    expect(
+      resolveDefaultInstallmentStatus({
+        instNumber: 2,
+        installmentDateISO: "2026-12-01",
+        todayISO: "2026-12-01",
+        mainStatus: "Pago",
+      }),
+    ).toBe("Pendente");
   });
 });

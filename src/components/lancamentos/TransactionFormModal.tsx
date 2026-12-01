@@ -60,6 +60,7 @@ import { InstallmentPreviewTable } from "./InstallmentPreviewTable";
 import {
   computeTerminalBatchReceivables,
   parseFlexibleAccount,
+  resolveDefaultInstallmentStatus,
   validateInstallmentSplits,
   type InstallmentSplitPart,
 } from "@/lib/installmentPaymentSplits";
@@ -880,12 +881,16 @@ export function TransactionFormModal({
         }
 
         // Status de cada parcela:
-        // A 1ª parcela herda o status do formulário (ex: "Pago" se foi Pix ou marcada como paga),
-        // enquanto as parcelas 2 em diante DEVEM vir como "Pendente" por padrão.
-        // Se o usuário customizou explicitamente no preview, respeita customInstallmentStatuses[instNum].
-        const instStatus: "Pendente" | "Pago" =
-          customInstallmentStatuses[instNum] ??
-          (instNum === 1 ? (data.status || "Pendente") : "Pendente");
+        // Só nasce "Pago" se a data da parcela (payISO) for a data de hoje (todayISO)
+        // e for a 1ª parcela com status inicial "Pago". Qualquer outra data nasce "Pendente".
+        const todayISO = format(new Date(), "yyyy-MM-dd");
+        const instStatus = resolveDefaultInstallmentStatus({
+          instNumber: instNum,
+          installmentDateISO: payISO,
+          todayISO,
+          mainStatus: data.status,
+          customStatus: customInstallmentStatuses[instNum],
+        });
 
         const parts = flexiblePaymentEnabled && !data.card_terminal_id ? customInstallmentPayments[instNum] : undefined;
         if (parts && parts.length > 0) {
@@ -972,7 +977,7 @@ export function TransactionFormModal({
             }
             installments.push({
               ...baseData,
-              status: part.status ?? instStatus,
+              status: customInstallmentStatuses[instNum] ?? (payISO === todayISO ? (part.status ?? instStatus) : "Pendente"),
               description:
                 parts.length > 1
                   ? `${baseData.description} (${part.method})`
@@ -1573,14 +1578,18 @@ function MainFormContent({
     // reset on modal open / edit switch
     statusTouchedRef.current = false;
   }, [editTransaction, open]);
+  const watchPaymentDateForStatus = form.watch("payment_date");
   useEffect(() => {
     if (isEditing || statusTouchedRef.current || !watchPaymentMethodMain) return;
     const paidMethods = ["Dinheiro", "PIX", "Transferência", "Débito Automático"];
-    const next = paidMethods.includes(watchPaymentMethodMain) ? "Pago" : "Pendente";
+    const payDateISO = watchPaymentDateForStatus ? format(new Date(watchPaymentDateForStatus), "yyyy-MM-dd") : "";
+    const todayISO = format(new Date(), "yyyy-MM-dd");
+    const isToday = !payDateISO || payDateISO === todayISO;
+    const next = isToday && paidMethods.includes(watchPaymentMethodMain) ? "Pago" : "Pendente";
     if (form.getValues("status") !== next) {
       form.setValue("status", next as "Pago" | "Pendente");
     }
-  }, [watchPaymentMethodMain, isEditing, form]);
+  }, [watchPaymentMethodMain, watchPaymentDateForStatus, isEditing, form]);
 
   return (
     <Form {...form}>

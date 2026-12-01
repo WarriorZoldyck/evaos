@@ -204,3 +204,21 @@ export function computeTerminalBatchReceivables(params: {
     items,
   };
 }
+
+/**
+ * Status padrão de uma parcela:
+ * - Só pode nascer como "Pago" se a data da parcela for a data de HOJE (todayISO)
+ *   e for a 1ª parcela herdando mainStatus === "Pago".
+ * - Qualquer parcela cuja data não seja a de hoje nasce como "Pendente".
+ */
+export function resolveDefaultInstallmentStatus(params: {
+  instNumber: number;
+  installmentDateISO: string;
+  todayISO: string;
+  mainStatus?: "Pendente" | "Pago";
+  customStatus?: "Pendente" | "Pago";
+}): "Pendente" | "Pago" {
+  if (params.customStatus) return params.customStatus;
+  if (params.installmentDateISO !== params.todayISO) return "Pendente";
+  return params.instNumber === 1 ? (params.mainStatus || "Pendente") : "Pendente";
+}
