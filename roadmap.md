@@ -1,5 +1,10 @@
 # Security hardening
 
+## EVA approval history
+- [x] Show each analysis once with its current status and add a pending-review shortcut.
+- [x] Test status/tab rules, single and series highlighting, and no automatic approval; 198 tests, typecheck and preview build pass.
+- [ ] Verify authenticated approval with Sabrina; blocked because this external Supabase project has no managed test session.
+
 ## May statement reconciliation
 - [x] Investigate the empty-month duplicate warning; identical statement rows collide on the import fingerprint.
 - [ ] Distinguish repeated occurrences consistently in dedupe, creation and grouped reconciliation; run import regressions.

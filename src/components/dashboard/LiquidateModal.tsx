@@ -203,7 +203,7 @@ export function LiquidateModal({ transaction, bulkTransactionIds, onClose, onSuc
   const { cycles: closedCycles, isTransactionCycleClosed } = useClosedCycles();
   const sourceClosedCycle = transaction ? isTransactionCycleClosed(transaction) : null;
   const targetClosedCycle = findClosedCycleForTransaction(closedCycles, {
-    credit_card_id: transaction?.credit_card_id || acctFields.credit_card_id || null,
+    credit_card_id: transaction?.credit_card_id || null,
     bank_account_id: acctFields.bank_account_id || transaction?.bank_account_id || null,
     payment_date: paymentDate,
   });

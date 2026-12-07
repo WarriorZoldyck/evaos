@@ -34,6 +34,7 @@ import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 import { AdjustInterestModal, parseInterestFromItem } from "@/components/analises-eva/AdjustInterestModal";
 import { getInstallmentDueDate } from "@/lib/creditCardDueDate";
+import { getAIReviewStatus, getAIReviewStatusLabel, getAIReviewTab } from "@/lib/aiPendingReview";
 
 const fmt = (v: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
@@ -357,7 +358,7 @@ function PendingCard({
 // ── Series card ──
 function SeriesCard({
   items, onApproveAll, onRejectAll, onEditItem, onAdjustInterestItem,
-  isApproving, isRejecting, getCategoryName, getAccountName,
+  isApproving, isRejecting, getCategoryName, getAccountName, highlighted = false,
 }: {
   items: AIPendingTransaction[];
   onApproveAll: () => void;
@@ -368,6 +369,7 @@ function SeriesCard({
   isRejecting: boolean;
   getCategoryName: (id: string | null) => string;
   getAccountName: (item: AIPendingTransaction) => string;
+  highlighted?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const sorted = [...items].sort((a, b) => (a.installment_number || 0) - (b.installment_number || 0));
@@ -387,7 +389,11 @@ function SeriesCard({
   const signedAttachmentUrl = useSignedAttachmentUrl(first.attachment_url);
 
   return (
-    <Card className="border-l-4 transition-all hover:shadow-md" style={{ borderLeftColor: isReceita ? "hsl(var(--chart-2))" : "hsl(var(--chart-1))" }}>
+    <Card
+      id={first.series_id ? `pending-series-${first.series_id}` : undefined}
+      className={`border-l-4 transition-all hover:shadow-md ${highlighted ? "ring-2 ring-primary shadow-lg" : ""}`}
+      style={{ borderLeftColor: isReceita ? "hsl(var(--chart-2))" : "hsl(var(--chart-1))" }}
+    >
       <CardContent className="p-4">
         <div className="space-y-2">
           <div className="flex items-center gap-2 flex-wrap">
@@ -548,20 +554,14 @@ export default function AnalisesEva() {
     isApproving, isRejecting,
   } = useAIPendingTransactions();
 
-  const historyEvents = useMemo(() => {
-    const events: { id: string; item: AIPendingTransaction; type: "created" | "approved" | "rejected"; date: string }[] = [];
-    for (const t of allTransactions) {
-      if (t.created_at) {
-        events.push({ id: `${t.id}_created`, item: t, type: "created", date: t.created_at });
-      }
-      if (t.status === "approved" || t.status === "rejected") {
-        if (t.reviewed_at) {
-          events.push({ id: `${t.id}_reviewed`, item: t, type: t.status, date: t.reviewed_at });
-        }
-      }
-    }
-    return events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [allTransactions]);
+  const historyItems = useMemo(() =>
+    [...allTransactions].sort((a, b) => {
+      const aDate = a.reviewed_at || a.created_at;
+      const bDate = b.reviewed_at || b.created_at;
+      return new Date(bDate).getTime() - new Date(aDate).getTime();
+    }),
+    [allTransactions]
+  );
 
   const { categories } = useCategories();
   const { bankAccounts: accounts, creditCards, wallets, cardTerminals } = useAccounts();
@@ -610,9 +610,24 @@ export default function AnalisesEva() {
   const [seriesChoice, setSeriesChoice] = useState<{ item: AIPendingTransaction; series: AIPendingTransaction[] } | null>(null);
   const [reconcilingId, setReconcilingId] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("whatsapp");
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const deepLinkAppliedRef = useRef<string | null>(null);
+
+  const focusPendingItem = (item: AIPendingTransaction) => {
+    setHighlightedId(item.id);
+    setTimeout(() => {
+      const targetId = item.series_id ? `pending-series-${item.series_id}` : `pending-card-${item.id}`;
+      document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 150);
+    setTimeout(() => setHighlightedId((current) => (current === item.id ? null : current)), 4000);
+  };
+
+  const handleReviewPending = (item: AIPendingTransaction) => {
+    setActiveTab(getAIReviewTab(item.source));
+    focusPendingItem(item);
+  };
 
   const handleSaveInterest = async (
     id: string,
@@ -666,18 +681,14 @@ export default function AnalisesEva() {
     }
 
     deepLinkAppliedRef.current = pendingId;
-    setHighlightedId(pendingId);
-    setTimeout(() => {
-      const el = document.getElementById(`pending-card-${pendingId}`);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 100);
+    setActiveTab(getAIReviewTab(target.source));
+    focusPendingItem(target);
     if (shouldEdit) setEditingItem(target);
     const next = new URLSearchParams(searchParams);
     next.delete("pending");
     next.delete("edit");
     next.delete("ctx");
     setSearchParams(next, { replace: true });
-    setTimeout(() => setHighlightedId((cur) => (cur === pendingId ? null : cur)), 4000);
   }, [pendingTransactions, searchParams, setSearchParams, selectedCompanyId, setSelectedCompanyId]);
 
   // Called by cards. If item belongs to a multi-installment series still fully
@@ -1075,6 +1086,7 @@ export default function AnalisesEva() {
             isRejecting={isRejecting}
             getCategoryName={getCategoryName}
             getAccountName={getAccountName}
+            highlighted={g.items.some((item) => item.id === highlightedId)}
           />
         );
       }
@@ -1120,7 +1132,7 @@ export default function AnalisesEva() {
         </div>
       </div>
 
-      <Tabs defaultValue="whatsapp">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
           <TabsTrigger value="whatsapp" className="gap-1.5">
             <MessageSquare className="h-4 w-4" />
@@ -1182,7 +1194,7 @@ export default function AnalisesEva() {
         </TabsContent>
 
         <TabsContent value="historico" className="mt-4 space-y-3">
-          {historyEvents.length === 0 ? (
+          {historyItems.length === 0 ? (
             <Card>
               <CardContent className="py-12 text-center">
                 <Clock className="h-12 w-12 mx-auto text-muted-foreground/30 mb-3" />
@@ -1190,32 +1202,45 @@ export default function AnalisesEva() {
               </CardContent>
             </Card>
           ) : (
-            historyEvents.map((event) => (
-              <Card key={event.id} className="opacity-80">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-medium text-sm">
-                        {event.type === "created" && "Recebido: "}
-                        {event.type === "approved" && "Validado: "}
-                        {event.type === "rejected" && "Rejeitado: "}
-                        {event.item.description}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {fmt(event.item.amount)}
-                        {" · "}
-                        {format(parseISO(event.date), "dd/MM/yyyy HH:mm", { locale: ptBR })}
-                      </p>
+            historyItems.map((item) => {
+              const reviewStatus = getAIReviewStatus(item.status);
+              const isPending = reviewStatus === "pending";
+              const statusDate = item.reviewed_at || item.created_at;
+              const badgeVariant = reviewStatus === "approved"
+                ? "default"
+                : reviewStatus === "rejected"
+                  ? "destructive"
+                  : reviewStatus === "duplicate_suspect"
+                    ? "secondary"
+                    : "outline";
+
+              return (
+                <Card key={item.id} className={isPending ? "border-primary/30" : "opacity-80"}>
+                  <CardContent className="p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                      <div className="min-w-0">
+                        <p className="font-medium text-sm">{item.description}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {fmt(item.amount)}
+                          {" · "}
+                          {item.reviewed_at ? "Revisado em " : "Recebido em "}
+                          {format(parseISO(statusDate), "dd/MM/yyyy HH:mm", { locale: ptBR })}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 sm:justify-end sm:shrink-0">
+                        {isPending && (
+                          <Button size="sm" variant="outline" onClick={() => handleReviewPending(item)} className="gap-1.5">
+                            <Check className="h-3.5 w-3.5" />
+                            Revisar e aprovar
+                          </Button>
+                        )}
+                        <Badge variant={badgeVariant}>{getAIReviewStatusLabel(item.status)}</Badge>
+                      </div>
                     </div>
-                    <Badge variant={event.type === "created" ? "outline" : event.type === "approved" ? "default" : "destructive"}>
-                      {event.type === "created" && "Criado"}
-                      {event.type === "approved" && "Aprovado"}
-                      {event.type === "rejected" && "Rejeitado"}
-                    </Badge>
-                  </div>
-                </CardContent>
-              </Card>
-            ))
+                  </CardContent>
+                </Card>
+              );
+            })
           )}
         </TabsContent>
 
