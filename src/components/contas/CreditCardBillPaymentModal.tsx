@@ -360,20 +360,43 @@ export function CreditCardBillPaymentModal({
     try {
       const pendingTransactions = billTransactions.filter((t) => t.status === "Pendente");
       const pendingIds = pendingTransactions.map((t) => t.id);
+      const isPartial = paymentType === "partial";
 
-      // 1. Mark all bill transactions as paid
+      // 1. Mark all bill transactions as paid.
+      // Em pagamento parcial, NÃO vinculamos bank_account_id nos itens da fatura
+      // (para o extrato não somar o total cheio da fatura além do valor realmente pago);
+      // em vez disso, registramos uma única saída bancária com o valor pago (paymentValue).
       if (pendingIds.length > 0) {
         const { error } = await supabase
           .from("transactions")
           .update({
             status: "Pago" as const,
             payment_date: paymentDate,
-            bank_account_id: accountId || null,
+            bank_account_id: isPartial ? null : (accountId || null),
             liquidation_notes: notes || null,
           })
           .in("id", pendingIds);
 
         if (error) throw error;
+      }
+
+      if (isPartial && paymentValue > 0 && accountId) {
+        const { error: bankOutErr } = await supabase.from("transactions").insert({
+          user_id: effectiveUserId,
+          company_id: isPersonal ? null : selectedCompanyId,
+          type: "despesa" as const,
+          description: `Pagamento parcial fatura ${creditCard.name}`,
+          amount: paymentValue,
+          payment_date: paymentDate,
+          competence_date: paymentDate,
+          status: "Pago" as const,
+          category: "Cartão de Crédito",
+          bank_account_id: accountId,
+          credit_card_id: null,
+          liquidation_notes: notes || null,
+          notes: `Pagamento parcial (${formatCurrency(paymentValue)} de ${formatCurrency(pendingTotal)}) da fatura de ${format(referenceDate, "MMMM/yyyy", { locale: ptBR })}`,
+        });
+        if (bankOutErr) throw bankOutErr;
       }
 
       // 2. Handle difference
@@ -417,7 +440,7 @@ export function CreditCardBillPaymentModal({
             notes: `Saldo de ${formatCurrency(remainder)} + juros de ${interestRate}% da fatura de ${format(referenceDate, "MMMM/yyyy", { locale: ptBR })}`,
           });
         } else if (partialAction === "create_standalone") {
-          // Create standalone pending transaction
+          // Create standalone pending transaction (sem credit_card_id para não somar duas vezes na fatura do mesmo mês)
           await supabase.from("transactions").insert({
             user_id: effectiveUserId,
             company_id: isPersonal ? null : selectedCompanyId,
@@ -428,7 +451,7 @@ export function CreditCardBillPaymentModal({
             competence_date: paymentDate,
             status: "Pendente" as const,
             category: "Cartão de Crédito",
-            credit_card_id: creditCard.id,
+            credit_card_id: null,
             notes: `Valor não pago da fatura de ${format(referenceDate, "MMMM/yyyy", { locale: ptBR })}`,
           });
         } else if (partialAction === "discount") {

@@ -1,9 +1,23 @@
 import { useState } from "react";
 import { Download, FileText, FileSpreadsheet, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -39,11 +53,70 @@ export function ExportTransactionsButton({
   const { selectedCompanyId, isPersonal } = useCompany();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const currentYear = new Date().getFullYear();
+  const [periodMode, setPeriodMode] = useState<"current" | "year" | "custom" | "all">("current");
+  const [selectedYear, setSelectedYear] = useState<string>(String(currentYear));
+  const [customFrom, setCustomFrom] = useState<string>(filters.dateFrom || `${currentYear}-01-01`);
+  const [customTo, setCustomTo] = useState<string>(filters.dateTo || `${currentYear}-12-31`);
+
+  const resolveDateRange = (): { dateFrom?: string; dateTo?: string; label: string } => {
+    if (periodMode === "year") {
+      return {
+        dateFrom: `${selectedYear}-01-01`,
+        dateTo: `${selectedYear}-12-31`,
+        label: `Ano ${selectedYear} (01/01/${selectedYear} a 31/12/${selectedYear})`,
+      };
+    }
+    if (periodMode === "custom") {
+      const label =
+        customFrom && customTo
+          ? `${fmtDate(customFrom)} a ${fmtDate(customTo)}`
+          : customFrom
+          ? `A partir de ${fmtDate(customFrom)}`
+          : customTo
+          ? `Até ${fmtDate(customTo)}`
+          : "Personalizado";
+      return { dateFrom: customFrom || undefined, dateTo: customTo || undefined, label };
+    }
+    if (periodMode === "all") {
+      return { label: "Todos os lançamentos" };
+    }
+    return {
+      dateFrom: filters.dateFrom,
+      dateTo: filters.dateTo,
+      label:
+        filters.dateFrom && filters.dateTo
+          ? `${fmtDate(filters.dateFrom)} a ${fmtDate(filters.dateTo)}`
+          : "Filtro atual da tela",
+    };
+  };
 
   const accountName = (t: Transaction) => {
     if (t.bank_account_id) return bankAccounts.find((a) => a.id === t.bank_account_id)?.name || "—";
     if (t.wallet_id) return wallets.find((w) => w.id === t.wallet_id)?.name || "—";
     if (t.credit_card_id) return creditCards.find((c) => c.id === t.credit_card_id)?.name || "—";
+    return "—";
+  };
+
+  const originName = (t: Transaction) => {
+    if (t.credit_card_id) {
+      const card = creditCards.find((c) => c.id === t.credit_card_id);
+      if (!card) return "Cartão de Crédito";
+      const digits = card.last_four_digits?.trim();
+      if (digits && !card.name.includes(digits)) {
+        return `Cartão: ${card.name} (final ${digits})`;
+      }
+      return `Cartão: ${card.name}`;
+    }
+    if (t.wallet_id) {
+      const w = wallets.find((wl) => wl.id === t.wallet_id);
+      return w ? `Carteira: ${w.name}` : "Carteira";
+    }
+    if (t.bank_account_id) {
+      const b = bankAccounts.find((ba) => ba.id === t.bank_account_id);
+      return b ? `Banco: ${b.name}` : "Banco";
+    }
     return "—";
   };
 
@@ -96,8 +169,9 @@ export function ExportTransactionsButton({
       ];
       query = query.or(conditions.join(","));
     }
-    if (filters.dateFrom) query = query.gte("payment_date", filters.dateFrom);
-    if (filters.dateTo) query = query.lte("payment_date", filters.dateTo);
+    const { dateFrom, dateTo } = resolveDateRange();
+    if (dateFrom) query = query.gte("payment_date", dateFrom);
+    if (dateTo) query = query.lte("payment_date", dateTo);
     if (filters.accountId) {
       const [accType, ...idParts] = filters.accountId.split(":");
       const accId = idParts.join(":");
@@ -141,6 +215,7 @@ export function ExportTransactionsButton({
       subcategoria: subcategoryName(t),
       subcategoria2: subcategory2Name(t),
       conta: accountName(t),
+      origem: originName(t),
       tipo: t.type === "receita" ? "Receita" : "Despesa",
       status: t.status,
       sign: t.type === "receita" ? 1 : -1,
@@ -157,11 +232,11 @@ export function ExportTransactionsButton({
         return;
       }
       const rows = buildRows(txs);
-      const header = ["Data", "Competência", "Descrição", "Contato", "Categoria", "Subcategoria", "Subcategoria 2", "Conta", "Tipo", "Status", "Valor"];
+      const header = ["Data", "Competência", "Descrição", "Contato", "Categoria", "Subcategoria", "Subcategoria 2", "Conta", "Origem (Banco / Cartão)", "Tipo", "Status", "Valor"];
       const csv = [
         header.join(";"),
         ...rows.map((r) =>
-          [r.data, r.competencia, r.descricao, r.contato, r.categoria, r.subcategoria, r.subcategoria2, r.conta, r.tipo, r.status, r.valor.toFixed(2).replace(".", ",")]
+          [r.data, r.competencia, r.descricao, r.contato, r.categoria, r.subcategoria, r.subcategoria2, r.conta, r.origem, r.tipo, r.status, r.valor.toFixed(2).replace(".", ",")]
             .map(escapeCsvCell)
             .join(";")
         ),
@@ -175,6 +250,7 @@ export function ExportTransactionsButton({
       a.click();
       URL.revokeObjectURL(url);
       toast({ title: `${txs.length} lançamentos exportados` });
+      setDialogOpen(false);
     } catch (e: any) {
       toast({ title: "Erro ao exportar", description: e?.message, variant: "destructive" });
     } finally {
@@ -204,34 +280,32 @@ export function ExportTransactionsButton({
 
       doc.setFontSize(9);
       doc.setFont("helvetica", "normal");
-      const periodo =
-        filters.dateFrom && filters.dateTo
-          ? `Período: ${fmtDate(filters.dateFrom)} a ${fmtDate(filters.dateTo)}`
-          : "Período: todos";
+      const { label: periodoLabel } = resolveDateRange();
+      const periodo = `Período: ${periodoLabel}`;
       doc.text(periodo, 40, 58);
       doc.text(`Contexto: ${isPersonal ? "Pessoal" : "Empresa"}`, 40, 72);
       doc.text(`Gerado em: ${new Date().toLocaleString("pt-BR")}`, 40, 86);
 
       autoTable(doc, {
         startY: 100,
-        head: [["Data", "Descrição", "Contato", "Categoria", "Conta", "Tipo", "Status", "Valor"]],
+        head: [["Data", "Descrição", "Contato", "Categoria", "Conta", "Origem (Banco / Cartão)", "Tipo", "Status", "Valor"]],
         body: rows.map((r) => {
           let catFull = r.categoria;
           if (r.subcategoria !== "—") catFull += ` > ${r.subcategoria}`;
           if (r.subcategoria2 !== "—") catFull += ` > ${r.subcategoria2}`;
           return [
-            r.data, r.descricao, r.contato, catFull, r.conta, r.tipo, r.status, r.valorFmt,
+            r.data, r.descricao, r.contato, catFull, r.conta, r.origem, r.tipo, r.status, r.valorFmt,
           ];
         }),
-        styles: { fontSize: 8, cellPadding: 4 },
+        styles: { fontSize: 7.5, cellPadding: 4 },
         headStyles: { fillColor: [11, 17, 32], textColor: 255 },
         columnStyles: {
-          7: { halign: "right" },
-          5: { halign: "center" },
+          8: { halign: "right" },
           6: { halign: "center" },
+          7: { halign: "center" },
         },
         didParseCell: (data) => {
-          if (data.section === "body" && data.column.index === 7) {
+          if (data.section === "body" && data.column.index === 8) {
             const r = rows[data.row.index];
             data.cell.styles.textColor = r.sign > 0 ? [0, 128, 0] : [200, 0, 0];
           }
@@ -256,6 +330,7 @@ export function ExportTransactionsButton({
 
       doc.save(`lancamentos_${new Date().toISOString().slice(0, 10)}.pdf`);
       toast({ title: `${txs.length} lançamentos exportados` });
+      setDialogOpen(false);
     } catch (e: any) {
       toast({ title: "Erro ao exportar", description: e?.message, variant: "destructive" });
     } finally {
@@ -280,6 +355,7 @@ export function ExportTransactionsButton({
         Subcategoria: r.subcategoria,
         "Subcategoria 2": r.subcategoria2,
         Conta: r.conta,
+        "Origem (Banco / Cartão)": r.origem,
         Tipo: r.tipo,
         Status: r.status,
         Valor: r.valor
@@ -289,6 +365,7 @@ export function ExportTransactionsButton({
       XLSX.utils.book_append_sheet(wb, ws, "Lançamentos");
       XLSX.writeFile(wb, `lancamentos_${new Date().toISOString().slice(0, 10)}.xlsx`);
       toast({ title: `${txs.length} lançamentos exportados` });
+      setDialogOpen(false);
     } catch (e: any) {
       toast({ title: "Erro ao exportar", description: e?.message, variant: "destructive" });
     } finally {
@@ -296,25 +373,92 @@ export function ExportTransactionsButton({
     }
   };
 
+  const yearOptions = Array.from({ length: 6 }, (_, i) => String(currentYear - i));
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="gap-2" disabled={loading}>
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-          Exportar
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={exportCSV} disabled={loading}>
-          <FileSpreadsheet className="h-4 w-4 mr-2" /> Exportar CSV
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={exportXLSX} disabled={loading}>
-          <FileSpreadsheet className="h-4 w-4 mr-2" /> Exportar XLSX
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={exportPDF} disabled={loading}>
-          <FileText className="h-4 w-4 mr-2" /> Exportar PDF
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <Button variant="outline" className="gap-2" disabled={loading} onClick={() => setDialogOpen(true)}>
+        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+        Exportar
+      </Button>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Exportar Lançamentos</DialogTitle>
+            <DialogDescription>
+              Escolha o período desejado e o formato do arquivo. Os demais filtros da tela (conta, tipo, status, categoria) continuam aplicados.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Período da exportação</Label>
+              <Select value={periodMode} onValueChange={(v) => setPeriodMode(v as any)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="current">Filtro atual da tela</SelectItem>
+                  <SelectItem value="year">Ano inteiro</SelectItem>
+                  <SelectItem value="custom">Período personalizado</SelectItem>
+                  <SelectItem value="all">Todos os lançamentos (sem limite de data)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {periodMode === "year" && (
+              <div className="space-y-2">
+                <Label>Ano</Label>
+                <Select value={selectedYear} onValueChange={setSelectedYear}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {yearOptions.map((y) => (
+                      <SelectItem key={y} value={y}>{y}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {periodMode === "custom" && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Data inicial</Label>
+                  <Input
+                    type="date"
+                    value={customFrom}
+                    onChange={(e) => setCustomFrom(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Data final</Label>
+                  <Input
+                    type="date"
+                    value={customTo}
+                    onChange={(e) => setCustomTo(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button variant="outline" onClick={exportCSV} disabled={loading} className="gap-1.5">
+              <FileSpreadsheet className="h-4 w-4" /> CSV
+            </Button>
+            <Button variant="outline" onClick={exportPDF} disabled={loading} className="gap-1.5">
+              <FileText className="h-4 w-4" /> PDF
+            </Button>
+            <Button onClick={exportXLSX} disabled={loading} className="gap-1.5">
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}
+              Excel (XLSX)
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
