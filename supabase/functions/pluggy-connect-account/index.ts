@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { getPluggyApiKey, pluggyGet } from "../_shared/pluggy.ts";
+import { canAccessPluggyItem, getPluggyApiKey, pluggyGet } from "../_shared/pluggy.ts";
 import { isCompanyOwner } from "../_shared/access-guards.ts";
 
 const corsHeaders = {
@@ -50,11 +50,27 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Modo inválido" }), { status: 400, headers: corsHeaders });
     }
 
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    const { data: itemIntegrations, error: ownershipError } = await admin
+      .from("pluggy_integrations")
+      .select("id, user_id")
+      .eq("pluggy_item_id", item_id);
+    if (ownershipError) throw ownershipError;
+
     const apiKey = await getPluggyApiKey();
 
-    // Fetch item (for institution name) + accounts
-    const item = await pluggyGet(`/items/${item_id}`, apiKey);
-    const accountsRes = await pluggyGet(`/accounts?itemId=${item_id}`, apiKey);
+    // A new item must carry the clientUserId bound by our connect token.
+    // Existing items are allowed only when already linked to this same user.
+    const item = await pluggyGet(`/items/${encodeURIComponent(item_id)}`, apiKey);
+    if (!canAccessPluggyItem(item, itemIntegrations ?? [], userId)) {
+      return new Response(JSON.stringify({ error: "Item Pluggy não pertence a este usuário" }), { status: 403, headers: corsHeaders });
+    }
+
+    const accountsRes = await pluggyGet(`/accounts?itemId=${encodeURIComponent(item_id)}`, apiKey);
     const accounts = (accountsRes?.results || []) as any[];
     if (accounts.length === 0) {
       return new Response(JSON.stringify({ error: "Nenhuma conta encontrada na Pluggy para este item" }), { status: 400, headers: corsHeaders });
@@ -70,11 +86,6 @@ Deno.serve(async (req) => {
 
     const initialBalance = Number(chosen.balance ?? 0);
     const institutionName: string = item?.connector?.name || "Itaú";
-
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
 
     let finalBankAccountId = bank_account_id || null;
     let finalCompanyId = company_id ?? null;

@@ -33,15 +33,16 @@ Deno.serve(async (req) => {
     });
   }
 
-  let body: { message?: string; dry_run?: boolean; only?: string[] } = {};
+  let body: { notice_id?: string; dry_run?: boolean; only?: string[] } = {};
   try {
     body = await req.json();
   } catch (_) {
-    // ignore
+    // A valid notice id is still required below.
   }
-  const message = (body.message ?? "").trim();
-  if (message.length < 5 || message.length > 4000) {
-    return new Response(JSON.stringify({ error: "invalid_message" }), {
+
+  const noticeId = String(body.notice_id ?? "").trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(noticeId)) {
+    return new Response(JSON.stringify({ error: "notice_id_obrigatorio" }), {
       status: 400,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
@@ -51,6 +52,27 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
+
+  const { data: notice, error: noticeError } = await supabase
+    .from("system_notices")
+    .select("id, title, body")
+    .eq("id", noticeId)
+    .maybeSingle();
+
+  if (noticeError || !notice) {
+    return new Response(JSON.stringify({ error: "aviso_nao_encontrado" }), {
+      status: 404,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const message = `${notice.title}\n\n${notice.body}`.trim();
+  if (message.length < 5 || message.length > 4000) {
+    return new Response(JSON.stringify({ error: "invalid_notice" }), {
+      status: 400,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
   const { data, error } = await supabase
     .from("profiles")
@@ -77,7 +99,7 @@ Deno.serve(async (req) => {
   }
 
   if (body.dry_run) {
-    return new Response(JSON.stringify({ dry_run: true, count: recipients.length, recipients }), {
+    return new Response(JSON.stringify({ dry_run: true, notice_id: notice.id, count: recipients.length, recipients }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
@@ -95,6 +117,7 @@ Deno.serve(async (req) => {
 
   return new Response(
     JSON.stringify({
+      notice_id: notice.id,
       sent: results.filter((r) => r.ok).length,
       failed: results.filter((r) => !r.ok).length,
       results,

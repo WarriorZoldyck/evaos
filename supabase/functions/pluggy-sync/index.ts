@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { getPluggyApiKey, pluggyGet } from "../_shared/pluggy.ts";
+import { findPluggyAccountForIntegration, getPluggyApiKey, pluggyGet } from "../_shared/pluggy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -36,7 +36,13 @@ async function syncIntegration(admin: any, integration: any, apiKey: string) {
   since.setDate(since.getDate() - SYNC_DAYS);
   const sinceStr = ymd(since);
 
-  const txs = await fetchAllTransactions(integration.pluggy_account_id, sinceStr, apiKey);
+  const accountsRes = await pluggyGet(`/accounts?itemId=${encodeURIComponent(integration.pluggy_item_id)}`, apiKey);
+  const linkedAccount = findPluggyAccountForIntegration(accountsRes?.results || [], integration.pluggy_account_id);
+  if (!linkedAccount) {
+    throw new Error("A conta vinculada não pertence ao item Pluggy desta integração.");
+  }
+
+  const txs = await fetchAllTransactions(linkedAccount.id, sinceStr, apiKey);
 
   let inserted = 0;
   for (const t of txs) {
@@ -105,12 +111,10 @@ async function syncIntegration(admin: any, integration: any, apiKey: string) {
   }
 
   // Refresh balance + item status
-  let currentBalance: number | null = null;
+  const currentBalance: number | null = Number(linkedAccount.balance ?? 0);
   let itemStatus: string | null = null;
   try {
-    const account = await pluggyGet(`/accounts/${integration.pluggy_account_id}`, apiKey);
-    currentBalance = Number(account?.balance ?? 0);
-    const item = await pluggyGet(`/items/${integration.pluggy_item_id}`, apiKey);
+    const item = await pluggyGet(`/items/${encodeURIComponent(integration.pluggy_item_id)}`, apiKey);
     itemStatus = item?.status || null;
   } catch (_) { /* ignore */ }
 

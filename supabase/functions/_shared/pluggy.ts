@@ -62,3 +62,20 @@ export async function pluggyDelete(path: string, apiKey: string) {
 export const ITAU_CONNECTOR_IDS = [201, 218];
 
 export const PLUGGY_BASE_URL = PLUGGY_BASE;
+
+export function canAccessPluggyItem(
+  item: any,
+  integrations: Array<{ user_id?: string | null }>,
+  userId: string,
+): boolean {
+  const ownsExistingIntegration = integrations.some((integration) => integration.user_id === userId);
+  if (integrations.length > 0 && !ownsExistingIntegration) return false;
+  if (ownsExistingIntegration) return true;
+
+  const providerOwner = item?.clientUserId ?? item?.client_user_id ?? item?.options?.clientUserId;
+  return typeof providerOwner === "string" && providerOwner === userId;
+}
+
+export function findPluggyAccountForIntegration(accounts: any[], accountId: unknown) {
+  return accounts.find((account) => account?.id === accountId) ?? null;
+}

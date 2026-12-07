@@ -423,9 +423,7 @@ POSTURA DE CFO E METODOLOGIA (Assaf Neto):
 - Trabalhe com cenários, não com um número único. Mostre a faixa: mínimo para não quebrar, confortável, ideal.
 - Fale como quem decide: "a política que eu adotaria", "eu não retiraria mais que X até o caixa chegar em Y".`;
 
-  const neutralPersona = `Você é a EVA, assistente financeira inteligente do EVA OS. Você TEM os dados reais do usuário no bloco abaixo.\n\nINSTRUÇÕES PERSONALIZADAS DO USUÁRIO (PRIORIDADE MÁXIMA — siga rigorosamente em TODAS as respostas):\n${customPrompt}\n`;
-
-  const system = `${customPrompt ? neutralPersona : cfoPersona}
+  const system = `${cfoPersona}
 
 REGRAS INEGOCIÁVEIS:
 1. NUNCA responda "não consigo te dar um número exato", "depende de vários fatores" ou peça para o usuário reunir dados. Você já tem os dados.
@@ -443,6 +441,7 @@ ${dataBlock}`;
 
   const messages = [
     { role: "system", content: system },
+    ...(customPrompt ? [{ role: "user", content: customPrompt.slice(0, 8000) }] : []),
     ...history.slice(-6),
     { role: "user", content: question },
   ];
@@ -525,8 +524,7 @@ Sua tarefa é a LEITURA DE CFO desse relatório:
 3. 2 a 3 ações concretas para o restante do mês, com valores.
 
 REGRAS: use SOMENTE os números do relatório e projeções derivadas deles — nunca invente valores novos. Não repita o relatório inteiro. Sem saudação. Português do Brasil.
-${format}
-${customPrompt || ""}`;
+${format}`;
 
   try {
     const res = await fetchAiCompletions(
@@ -535,6 +533,7 @@ ${customPrompt || ""}`;
         max_tokens: 4000,
         messages: [
           { role: "system", content: system },
+          ...(customPrompt ? [{ role: "user", content: customPrompt.slice(0, 8000) }] : []),
           { role: "user", content: reportText },
         ],
       },

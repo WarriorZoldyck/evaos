@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hasConfirmedEmail } from "../_shared/hub-invitation-rules.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -51,7 +52,7 @@ Deno.serve(async (req) => {
 
     const { data: invitation, error: fetchErr } = await adminClient
       .from("workspace_members")
-      .select("id, owner_id, member_user_id, status, role")
+      .select("id, owner_id, member_user_id, status, role, email")
       .eq("id", memberId)
       .maybeSingle();
 
@@ -77,6 +78,17 @@ Deno.serve(async (req) => {
     }
 
     if (action === "accept") {
+      const { data: authData, error: authError } = await adminClient.auth.admin.getUserById(userId);
+      const authUser = authData?.user;
+      const confirmedEmail = hasConfirmedEmail(authUser as any);
+      const emailMatches = String(authUser?.email || "").trim().toLowerCase() === String(invitation.email || "").trim().toLowerCase();
+      if (authError || !authUser || !confirmedEmail || !emailMatches) {
+        return new Response(JSON.stringify({ error: "Confirme o e-mail do convite antes de aceitá-lo." }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       const { error: updErr } = await adminClient
         .from("workspace_members")
         .update({ status: "active" })

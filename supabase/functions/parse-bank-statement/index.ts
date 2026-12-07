@@ -389,7 +389,7 @@ function parseTxJson(jsonStr: string, finishReason: string, kind: StatementKind 
       }
     }
     if (!parsed) {
-      console.error("Failed to parse AI response:", jsonStr.slice(0, 500));
+      console.error("Failed to parse AI response", { finishReason, contentLength: jsonStr.length });
       throw new Error("Não foi possível extrair transações do PDF. Tente com OFX ou CSV.");
     }
   }
@@ -501,7 +501,7 @@ function parseTxJson(jsonStr: string, finishReason: string, kind: StatementKind 
       const digits = (t.c || t.card_digits) ? String(t.c || t.card_digits) : "unknown";
       cardBreakdown[digits] = (cardBreakdown[digits] || 0) + 1;
     });
-    console.log(`Parsed ${txArray.length} transactions. Cards breakdown:`, JSON.stringify(cardBreakdown));
+    console.log(`Parsed ${txArray.length} transactions across ${Object.keys(cardBreakdown).length} card groups.`);
 
     if (finishReason === "length") {
       console.warn("WARNING: AI response was truncated (finish_reason=length). Some transactions may be missing.");
@@ -542,9 +542,6 @@ function parseTxJson(jsonStr: string, finishReason: string, kind: StatementKind 
       const amount = Math.abs(Number(t.a ?? t.amount) || 0);
       const description = String(t.desc ?? t.description ?? "Sem descrição");
 
-      if (isReceita) {
-        console.log(`Receita/credit detected: desc="${description.slice(0, 120)}" amount=${amount} card=${detectedDigits || "unknown"}`);
-      }
 
       return {
         date: dateField,
@@ -563,19 +560,19 @@ function parseTxJson(jsonStr: string, finishReason: string, kind: StatementKind 
         // Em conta corrente só descartamos linhas de saldo/resumo — tarifas,
         // IOF, boletos, débito de fatura e transferências são movimentos reais.
         if (isAccountSummaryLine(t.description)) {
-          console.log(`Excluded account summary line: desc="${t.description.slice(0, 120)}" amount=${t.amount}`);
+          console.log("Excluded account summary line during statement parsing.");
           return false;
         }
         return t.amount > 0 && !!t.date;
       }
       if (isExcludedCardStatementLine(t.description)) {
-        console.log(`Excluded non-transaction statement line: desc="${t.description.slice(0, 120)}" amount=${t.amount}`);
+        console.log("Excluded non-transaction statement line during statement parsing.");
         return false;
       }
       return t.amount > 0 && (t.date || t.raw_statement_date);
     });
   } catch (e) {
-    console.error("Failed to parse AI response:", jsonStr.slice(0, 500));
+    console.error("Failed to parse AI response", { finishReason, contentLength: jsonStr.length });
     throw new Error("Não foi possível extrair transações do PDF. Tente com OFX ou CSV.");
   }
 }
@@ -766,9 +763,7 @@ serve(async (req) => {
         console.warn(
           `Excluding ${credits.length} credit/adjustment line(s): expenses-only total matches statement (expenses=${expenseOnlyTotal.toFixed(2)}, net=${netTotal.toFixed(2)}, gross=${grossTotal.toFixed(2)}, statement=${statementTotal.toFixed(2)})`
         );
-        console.warn(
-          `Excluded credit/adjustment lines: ${JSON.stringify(credits.map((t) => ({ desc: t.description.slice(0, 100), amount: t.amount, card: t.detected_card_digits })))} `
-        );
+        console.warn(`Excluded ${credits.length} credit/adjustment line(s) to reconcile the statement.`);
         transactions = transactions.filter((t) => t.type !== "receita");
       } else if (absCentsDelta(grossTotal, statementTotal) <= toleranceCents) {
         console.warn(
@@ -778,9 +773,7 @@ serve(async (req) => {
       } else {
         const nonExplicitCredits = credits.filter((t) => !isRefundLikeDescription(t.description));
         if (nonExplicitCredits.length > 0) {
-          console.warn(
-            `Credit lines did not reconcile with statement and lack explicit refund wording: ${JSON.stringify(nonExplicitCredits.map((t) => ({ desc: t.description.slice(0, 100), amount: t.amount })))} `
-          );
+          console.warn(`${nonExplicitCredits.length} credit line(s) did not reconcile and lack explicit refund wording.`);
         }
       }
     }
@@ -798,17 +791,12 @@ serve(async (req) => {
     const parsedNetAbsCents = Math.abs(parsedNetTotalCents);
     const diffCents = statementTotalCents !== null ? parsedNetAbsCents - statementTotalCents : null;
     const creditLines = transactions.filter((t) => t.type === "receita");
-    const topLines = [...transactions]
-      .sort((a, b) => Math.abs(b.amount || 0) - Math.abs(a.amount || 0))
-      .slice(0, 8)
-      .map((t) => `${t.type}:${(t.amount || 0).toFixed(2)}:${t.description.slice(0, 60)}`);
     console.log(
       `Final totals: statement=${statementTotal ?? "null"} gross=${fromCents(parsedGrossTotalCents).toFixed(2)} net=${fromCents(parsedNetTotalCents).toFixed(2)} diff_cents=${diffCents ?? "null"} credits=${creditLines.length}`
     );
     if (creditLines.length > 0) {
-      console.log(`Credit/refund lines: ${JSON.stringify(creditLines.map((t) => ({ desc: t.description.slice(0, 100), amount: t.amount, card: t.detected_card_digits })))} `);
+      console.log(`Credit/refund lines: ${creditLines.length}`);
     }
-    console.log(`Top parsed lines: ${JSON.stringify(topLines)}`);
 
     return new Response(
       JSON.stringify({

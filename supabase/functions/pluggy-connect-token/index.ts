@@ -28,6 +28,23 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const itemId: string | undefined = body?.item_id; // for "update" flow (reconnect)
 
+    if (itemId) {
+      const admin = createClient(
+        Deno.env.get("SUPABASE_URL")!,
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      );
+      const { data: ownedIntegration, error: ownershipError } = await admin
+        .from("pluggy_integrations")
+        .select("id")
+        .eq("pluggy_item_id", itemId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (ownershipError) throw ownershipError;
+      if (!ownedIntegration) {
+        return new Response(JSON.stringify({ error: "Item Pluggy não vinculado a este usuário" }), { status: 403, headers: corsHeaders });
+      }
+    }
+
     const apiKey = await getPluggyApiKey();
 
     // Generate connect_token. Optionally limit to Itaú connectors via webhookUrl

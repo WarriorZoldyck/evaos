@@ -159,12 +159,10 @@ export function EvaChatPanel({ open, onClose }: EvaChatPanelProps) {
         let systemPrompt = `Você é a EVA, assistente financeira inteligente do sistema EVA OS. Responda em português brasileiro de forma direta, amigável e profissional. Ajude o usuário com dúvidas sobre gestão financeira, relatórios, caixa e orçamentos.`;
         
         const customPrompt = localStorage.getItem(`eva_custom_prompt_${effectiveUserId}_${isPersonal ? "personal" : (selectedCompanyId || "all")}`);
-        if (customPrompt) {
-          systemPrompt += `\n\nINSTRUÇÕES PERSONALIZADAS DO USUÁRIO:\n${customPrompt}`;
-        }
 
         const formattedMessages = [
           { role: "system", content: systemPrompt },
+          ...(customPrompt ? [{ role: "user", content: `Preferências de atendimento do usuário: ${customPrompt.slice(0, 8000)}` }] : []),
           ...newMessages.map((m) => ({ role: m.role, content: m.content })),
         ];
 

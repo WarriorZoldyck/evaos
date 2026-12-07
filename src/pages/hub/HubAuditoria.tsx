@@ -19,6 +19,7 @@ import { Loader2, Download, FileText, RefreshCw, ScrollText, Search, ChevronLeft
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
+import { escapeCsvCell } from "@/lib/csvSecurity";
 
 function fmtDate(iso: string) {
   try { return format(new Date(iso), "dd/MM/yyyy HH:mm:ss", { locale: ptBR }); }
@@ -52,9 +53,8 @@ function actionLabel(a: string) {
 
 function downloadCSV(rows: AuditEntry[]) {
   const headers = ["Data", "Usuário", "E-mail", "Ação", "Recurso", "ID Recurso", "Detalhes"];
-  const escape = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = [
-    headers.map(escape).join(","),
+    headers.map(escapeCsvCell).join(","),
     ...rows.map((r) => [
       fmtDate(r.created_at),
       r.actor_name ?? "—",
@@ -63,7 +63,7 @@ function downloadCSV(rows: AuditEntry[]) {
       r.resource_type ?? "",
       r.resource_id ?? "",
       r.payload ? JSON.stringify(r.payload) : "",
-    ].map(escape).join(",")),
+    ].map(escapeCsvCell).join(",")),
   ].join("\n");
   const blob = new Blob(["\uFEFF" + lines], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);

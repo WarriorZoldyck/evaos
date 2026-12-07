@@ -1,5 +1,13 @@
 # Security hardening
 
+## Selected security findings (21)
+- [x] Protect terminal recalculation, Hub plan/invitation checks and member-role lookup.
+- [x] Remove financial and email data from selected server logs; neutralize Hub audit CSV formulas.
+- [x] Keep EVA personalization outside privileged system instructions.
+- [x] Bind Pluggy tokens, accounts and synchronization to the authenticated owner.
+- [x] Restrict WhatsApp broadcasts to server-stored notices.
+- [x] Run focused regressions, deploy affected functions and update only the selected findings.
+
 ## EVA approval history
 - [x] Show each analysis once with its current status and add a pending-review shortcut.
 - [x] Test status/tab rules, single and series highlighting, and no automatic approval; 198 tests, typecheck and preview build pass.

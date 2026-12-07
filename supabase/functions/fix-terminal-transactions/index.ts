@@ -84,7 +84,8 @@ Deno.serve(async (req) => {
     const { data: terminals, error: termError } = await supabase
       .from("card_terminals")
       .select("id, debit_rate, credit_rate, settlement_days_debit, settlement_days_credit, rates_info")
-      .in("id", terminalIds);
+      .in("id", terminalIds)
+      .eq("user_id", userId);
 
     if (termError) throw termError;
     const terminalMap = new Map(terminals?.map((t) => [t.id, t]) ?? []);
@@ -153,6 +154,7 @@ Deno.serve(async (req) => {
           .from("transactions")
           .select("*")
           .eq("id", tx.id)
+          .eq("user_id", userId)
           .single();
 
         if (fullTxError || !fullTx) {
@@ -209,7 +211,8 @@ Deno.serve(async (req) => {
         const { error: deleteError } = await supabase
           .from("transactions")
           .delete()
-          .eq("id", tx.id);
+          .eq("id", tx.id)
+          .eq("user_id", userId);
 
         if (deleteError) {
           results.push({ id: tx.id, description: tx.description, action: `ERROR deleting old tx: ${deleteError.message}` });
@@ -247,7 +250,8 @@ Deno.serve(async (req) => {
         const { error: updateError } = await supabase
           .from("transactions")
           .update(update)
-          .eq("id", tx.id);
+          .eq("id", tx.id)
+          .eq("user_id", userId);
 
         if (updateError) {
           results.push({ id: tx.id, description: tx.description, action: `ERROR: ${updateError.message}` });
@@ -286,7 +290,8 @@ Deno.serve(async (req) => {
         const { error: updateError } = await supabase
           .from("transactions")
           .update(update)
-          .eq("id", tx.id);
+          .eq("id", tx.id)
+          .eq("user_id", userId);
 
         if (updateError) {
           results.push({ id: tx.id, description: tx.description, action: `ERROR: ${updateError.message}` });

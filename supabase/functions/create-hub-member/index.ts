@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hasConfirmedEmail, hubMemberLimit } from "../_shared/hub-invitation-rules.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -74,16 +75,15 @@ Deno.serve(async (req) => {
     // === Plan limit enforcement: max_hub_members ===
     const { data: subRow } = await adminClient
       .from("subscriptions")
-      .select("status, trial_ends_at, plan:subscription_plans(max_hub_members)")
+      .select("status, trial_ends_at, current_period_end, plan:subscription_plans(max_hub_members)")
       .eq("user_id", ownerId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    const inTrial = subRow?.status === "trialing" && subRow.trial_ends_at && new Date(subRow.trial_ends_at).getTime() > Date.now();
-    const maxHubMembers: number = inTrial ? 3 : ((subRow?.plan as any)?.max_hub_members ?? 0);
+    const maxHubMembers = hubMemberLimit(subRow as any);
     if (maxHubMembers <= 0) {
       return new Response(
-        JSON.stringify({ error: "O EVA Hub é exclusivo do plano Família. Faça upgrade para adicionar membros." }),
+        JSON.stringify({ error: "O EVA Hub exige um plano Família ativo e vigente. Regularize sua assinatura para adicionar membros." }),
         { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -102,6 +102,7 @@ Deno.serve(async (req) => {
     // === Try to find existing EVA user by email ===
     const normalizedEmail = String(email).trim().toLowerCase();
     let existingUserId: string | null = null;
+    let existingUserEmailConfirmed = false;
     try {
       // Scan paginated list (workaround: no direct getUserByEmail)
       let page = 1;
@@ -112,7 +113,11 @@ Deno.serve(async (req) => {
         const match = list.users.find(
           (u: any) => String(u.email || "").toLowerCase() === normalizedEmail
         );
-        if (match) { existingUserId = match.id; break; }
+        if (match) {
+          existingUserId = match.id;
+          existingUserEmailConfirmed = hasConfirmedEmail(match);
+          break;
+        }
         if (!list.users || list.users.length < perPage) break;
         page += 1;
       }
@@ -122,6 +127,13 @@ Deno.serve(async (req) => {
 
     // === Path A: existing user → pending invitation ===
     if (existingUserId) {
+      if (!existingUserEmailConfirmed) {
+        return new Response(
+          JSON.stringify({ error: "Esta conta ainda não confirmou o e-mail. Peça para a pessoa confirmar o cadastro antes de receber o convite." }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
       if (existingUserId === ownerId) {
         return new Response(
           JSON.stringify({ error: "Você não pode convidar a si mesmo." }),
