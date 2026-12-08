@@ -10,14 +10,549 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "12.2.3 (519615d)"
+    PostgrestVersion: "12.2.3"
   }
   public: {
     Tables: {
+      agenda_appointment_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          appointment_id: string
+          clinic_id: string
+          created_at: string
+          from_status: Database["public"]["Enums"]["agenda_appt_status"] | null
+          id: number
+          payload: NonNullable<Json>
+          to_status: Database["public"]["Enums"]["agenda_appt_status"] | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          appointment_id: string
+          clinic_id: string
+          created_at?: string
+          from_status?: Database["public"]["Enums"]["agenda_appt_status"] | null
+          id?: never
+          payload?: NonNullable<Json>
+          to_status?: Database["public"]["Enums"]["agenda_appt_status"] | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          appointment_id?: string
+          clinic_id?: string
+          created_at?: string
+          from_status?: Database["public"]["Enums"]["agenda_appt_status"] | null
+          id?: never
+          payload?: NonNullable<Json>
+          to_status?: Database["public"]["Enums"]["agenda_appt_status"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_appointment_events_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointment_events_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_patient_my_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointment_events_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_appointment_requests: {
+        Row: {
+          appointment_id: string
+          clinic_id: string
+          created_at: string
+          id: string
+          note: string | null
+          patient_id: string
+          preferred_date: string | null
+          preferred_period: string | null
+          request_type: string
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id: string
+          clinic_id: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          patient_id: string
+          preferred_date?: string | null
+          preferred_period?: string | null
+          request_type: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+        }
+        Update: {
+          appointment_id?: string
+          clinic_id?: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          patient_id?: string
+          preferred_date?: string | null
+          preferred_period?: string | null
+          request_type?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_appointment_requests_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointment_requests_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_patient_my_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointment_requests_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_appointments: {
+        Row: {
+          chair_id: string
+          clinic_id: string
+          clinical_notes: string | null
+          created_at: string
+          created_by: string | null
+          dentist_id: string
+          ends_at: string
+          id: string
+          is_overbook: boolean
+          kind: Database["public"]["Enums"]["agenda_appt_kind"]
+          overbook_authorized_by: string | null
+          overbook_reason: string | null
+          patient_id: string
+          procedure: string
+          reception_notes: string | null
+          source: string
+          starts_at: string
+          status: Database["public"]["Enums"]["agenda_appt_status"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          chair_id: string
+          clinic_id: string
+          clinical_notes?: string | null
+          created_at?: string
+          created_by?: string | null
+          dentist_id: string
+          ends_at: string
+          id?: string
+          is_overbook?: boolean
+          kind?: Database["public"]["Enums"]["agenda_appt_kind"]
+          overbook_authorized_by?: string | null
+          overbook_reason?: string | null
+          patient_id: string
+          procedure: string
+          reception_notes?: string | null
+          source?: string
+          starts_at: string
+          status?: Database["public"]["Enums"]["agenda_appt_status"]
+          updated_at?: string
+        }
+        Update: {
+          chair_id?: string
+          clinic_id?: string
+          clinical_notes?: string | null
+          created_at?: string
+          created_by?: string | null
+          dentist_id?: string
+          ends_at?: string
+          id?: string
+          is_overbook?: boolean
+          kind?: Database["public"]["Enums"]["agenda_appt_kind"]
+          overbook_authorized_by?: string | null
+          overbook_reason?: string | null
+          patient_id?: string
+          procedure?: string
+          reception_notes?: string | null
+          source?: string
+          starts_at?: string
+          status?: Database["public"]["Enums"]["agenda_appt_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_appointments_chair_id_fkey"
+            columns: ["chair_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_chairs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointments_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointments_dentist_id_fkey"
+            columns: ["dentist_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_dentists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_blocks: {
+        Row: {
+          chair_id: string | null
+          clinic_id: string
+          created_at: string
+          created_by: string | null
+          dentist_id: string | null
+          ends_at: string
+          id: string
+          kind: Database["public"]["Enums"]["agenda_block_kind"]
+          reason: string
+          scope: Database["public"]["Enums"]["agenda_block_scope"]
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          chair_id?: string | null
+          clinic_id: string
+          created_at?: string
+          created_by?: string | null
+          dentist_id?: string | null
+          ends_at: string
+          id?: string
+          kind?: Database["public"]["Enums"]["agenda_block_kind"]
+          reason: string
+          scope: Database["public"]["Enums"]["agenda_block_scope"]
+          starts_at: string
+        }
+        Update: {
+          chair_id?: string | null
+          clinic_id?: string
+          created_at?: string
+          created_by?: string | null
+          dentist_id?: string | null
+          ends_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["agenda_block_kind"]
+          reason?: string
+          scope?: Database["public"]["Enums"]["agenda_block_scope"]
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_blocks_chair_id_fkey"
+            columns: ["chair_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_chairs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_blocks_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_blocks_dentist_id_fkey"
+            columns: ["dentist_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_dentists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_chairs: {
+        Row: {
+          active: boolean
+          clinic_id: string
+          color: string
+          created_at: string
+          id: string
+          name: string
+          room: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          clinic_id: string
+          color?: string
+          created_at?: string
+          id?: string
+          name: string
+          room?: string | null
+        }
+        Update: {
+          active?: boolean
+          clinic_id?: string
+          color?: string
+          created_at?: string
+          id?: string
+          name?: string
+          room?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_chairs_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_clinic_members: {
+        Row: {
+          active: boolean
+          allowed_dentists: string[] | null
+          clinic_id: string
+          created_at: string
+          dentist_id: string | null
+          id: string
+          patient_id: string | null
+          role: Database["public"]["Enums"]["agenda_member_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          allowed_dentists?: string[] | null
+          clinic_id: string
+          created_at?: string
+          dentist_id?: string | null
+          id?: string
+          patient_id?: string | null
+          role: Database["public"]["Enums"]["agenda_member_role"]
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          allowed_dentists?: string[] | null
+          clinic_id?: string
+          created_at?: string
+          dentist_id?: string | null
+          id?: string
+          patient_id?: string | null
+          role?: Database["public"]["Enums"]["agenda_member_role"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_clinic_members_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_clinic_members_dentist_id_fkey"
+            columns: ["dentist_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_dentists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_clinics: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          settings: NonNullable<Json>
+          timezone: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          settings?: NonNullable<Json>
+          timezone?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          settings?: NonNullable<Json>
+          timezone?: string
+        }
+        Relationships: []
+      }
+      agenda_dentist_work_hours: {
+        Row: {
+          dentist_id: string
+          end_time: string
+          id: string
+          start_time: string
+          weekday: number
+        }
+        ComputedFields: never
+        Insert: {
+          dentist_id: string
+          end_time: string
+          id?: string
+          start_time: string
+          weekday: number
+        }
+        Update: {
+          dentist_id?: string
+          end_time?: string
+          id?: string
+          start_time?: string
+          weekday?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_dentist_work_hours_dentist_id_fkey"
+            columns: ["dentist_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_dentists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_dentists: {
+        Row: {
+          active: boolean
+          clinic_id: string
+          color: string
+          created_at: string
+          cro: string | null
+          default_chair_id: string | null
+          id: string
+          name: string
+          short_name: string | null
+          specialty: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          clinic_id: string
+          color?: string
+          created_at?: string
+          cro?: string | null
+          default_chair_id?: string | null
+          id?: string
+          name: string
+          short_name?: string | null
+          specialty?: string | null
+        }
+        Update: {
+          active?: boolean
+          clinic_id?: string
+          color?: string
+          created_at?: string
+          cro?: string | null
+          default_chair_id?: string | null
+          id?: string
+          name?: string
+          short_name?: string | null
+          specialty?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_dentists_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_dentists_default_chair_id_fkey"
+            columns: ["default_chair_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_chairs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_waitlist: {
+        Row: {
+          clinic_id: string
+          created_at: string
+          dentist_id: string | null
+          id: string
+          notes: string | null
+          patient_id: string
+          preferred_period: string | null
+          procedure: string
+        }
+        ComputedFields: never
+        Insert: {
+          clinic_id: string
+          created_at?: string
+          dentist_id?: string | null
+          id?: string
+          notes?: string | null
+          patient_id: string
+          preferred_period?: string | null
+          procedure: string
+        }
+        Update: {
+          clinic_id?: string
+          created_at?: string
+          dentist_id?: string | null
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          preferred_period?: string | null
+          procedure?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_waitlist_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_waitlist_dentist_id_fkey"
+            columns: ["dentist_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_dentists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_pending_transactions: {
         Row: {
           ai_response_message: string | null
           amount: number
+          approved_transaction_id: string | null
           attachment_url: string | null
           bank_account_id: string | null
           barcode: string | null
@@ -53,9 +588,11 @@ export type Database = {
           user_id: string
           wallet_id: string | null
         }
+        ComputedFields: never
         Insert: {
           ai_response_message?: string | null
           amount: number
+          approved_transaction_id?: string | null
           attachment_url?: string | null
           bank_account_id?: string | null
           barcode?: string | null
@@ -94,6 +631,7 @@ export type Database = {
         Update: {
           ai_response_message?: string | null
           amount?: number
+          approved_transaction_id?: string | null
           attachment_url?: string | null
           bank_account_id?: string | null
           barcode?: string | null
@@ -129,7 +667,15 @@ export type Database = {
           user_id?: string
           wallet_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "ai_pending_transactions_approved_transaction_id_fkey"
+            columns: ["approved_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       ai_usage_counters: {
         Row: {
@@ -138,6 +684,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           messages_used?: number
           period_year_month: string
@@ -163,6 +710,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           asaas_customer_id: string
           cpf_cnpj: string
@@ -200,6 +748,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           api_key_encrypted: string
           api_key_iv: string
@@ -242,12 +791,13 @@ export type Database = {
           integration_id: string
           match_status: string
           matched_transaction_id: string | null
-          payload: Json
+          payload: NonNullable<Json>
           provider: string
           source_type: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           asaas_id: string
@@ -259,7 +809,7 @@ export type Database = {
           integration_id: string
           match_status?: string
           matched_transaction_id?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           provider?: string
           source_type: string
           updated_at?: string
@@ -276,7 +826,7 @@ export type Database = {
           integration_id?: string
           match_status?: string
           matched_transaction_id?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           provider?: string
           source_type?: string
           updated_at?: string
@@ -299,16 +849,17 @@ export type Database = {
           event_id: string | null
           event_type: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           processed_at: string
         }
+        ComputedFields: never
         Insert: {
           asaas_payment_id?: string | null
           asaas_subscription_id?: string | null
           event_id?: string | null
           event_type: string
           id?: string
-          payload: Json
+          payload: NonNullable<Json>
           processed_at?: string
         }
         Update: {
@@ -317,7 +868,7 @@ export type Database = {
           event_id?: string | null
           event_type?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           processed_at?: string
         }
         Relationships: []
@@ -334,6 +885,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_number?: string | null
           agency_number?: string | null
@@ -383,6 +935,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bank_account_id?: string | null
           company_id?: string | null
@@ -417,6 +970,49 @@ export type Database = {
         }
         Relationships: []
       }
+      budget_approval_notifications: {
+        Row: {
+          created_at: string
+          pending_id: string
+          status: string
+          transaction_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          pending_id: string
+          status?: string
+          transaction_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          pending_id?: string
+          status?: string
+          transaction_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "budget_approval_notifications_pending_id_fkey"
+            columns: ["pending_id"]
+            isOneToOne: true
+            referencedRelation: "ai_pending_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "budget_approval_notifications_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       budget_targets: {
         Row: {
           category_name: string
@@ -428,6 +1024,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category_name: string
           company_id?: string | null
@@ -476,6 +1073,7 @@ export type Database = {
           unique_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           acquirer?: string | null
           affiliation_key?: string | null
@@ -539,6 +1137,7 @@ export type Database = {
           type: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id?: string | null
           created_at?: string | null
@@ -587,6 +1186,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cnpj_cpf?: string | null
           company_id?: string | null
@@ -613,6 +1213,481 @@ export type Database = {
           },
         ]
       }
+      clinic_appointments: {
+        Row: {
+          chair: string
+          clinic_user_id: string | null
+          confirmed: boolean
+          created_at: string
+          date: string
+          duration: number
+          id: string
+          notes: string | null
+          patient_id: string
+          procedure_id: string | null
+          professional_id: string
+          status: string
+          time: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          chair?: string
+          clinic_user_id?: string | null
+          confirmed?: boolean
+          created_at?: string
+          date: string
+          duration?: number
+          id: string
+          notes?: string | null
+          patient_id: string
+          procedure_id?: string | null
+          professional_id: string
+          status?: string
+          time: string
+          updated_at?: string
+        }
+        Update: {
+          chair?: string
+          clinic_user_id?: string | null
+          confirmed?: boolean
+          created_at?: string
+          date?: string
+          duration?: number
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          procedure_id?: string | null
+          professional_id?: string
+          status?: string
+          time?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinic_appointments_clinic_user_id_fkey"
+            columns: ["clinic_user_id"]
+            isOneToOne: false
+            referencedRelation: "clinic_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clinic_documents: {
+        Row: {
+          clinic_user_id: string | null
+          content: string
+          created_at: string
+          date: string
+          id: string
+          patient_id: string
+          title: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          clinic_user_id?: string | null
+          content: string
+          created_at?: string
+          date?: string
+          id: string
+          patient_id: string
+          title: string
+          type: string
+        }
+        Update: {
+          clinic_user_id?: string | null
+          content?: string
+          created_at?: string
+          date?: string
+          id?: string
+          patient_id?: string
+          title?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinic_documents_clinic_user_id_fkey"
+            columns: ["clinic_user_id"]
+            isOneToOne: false
+            referencedRelation: "clinic_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clinic_evolutions: {
+        Row: {
+          auto: boolean | null
+          clinic_user_id: string | null
+          created_at: string
+          date: string
+          id: string
+          patient_id: string
+          professional_id: string | null
+          text: string
+        }
+        ComputedFields: never
+        Insert: {
+          auto?: boolean | null
+          clinic_user_id?: string | null
+          created_at?: string
+          date?: string
+          id: string
+          patient_id: string
+          professional_id?: string | null
+          text: string
+        }
+        Update: {
+          auto?: boolean | null
+          clinic_user_id?: string | null
+          created_at?: string
+          date?: string
+          id?: string
+          patient_id?: string
+          professional_id?: string | null
+          text?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinic_evolutions_clinic_user_id_fkey"
+            columns: ["clinic_user_id"]
+            isOneToOne: false
+            referencedRelation: "clinic_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clinic_inventory: {
+        Row: {
+          category: string
+          clinic_user_id: string | null
+          cost: number
+          created_at: string
+          id: string
+          min: number
+          name: string
+          qty: number
+          supplier: string | null
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          clinic_user_id?: string | null
+          cost?: number
+          created_at?: string
+          id: string
+          min?: number
+          name: string
+          qty?: number
+          supplier?: string | null
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          clinic_user_id?: string | null
+          cost?: number
+          created_at?: string
+          id?: string
+          min?: number
+          name?: string
+          qty?: number
+          supplier?: string | null
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinic_inventory_clinic_user_id_fkey"
+            columns: ["clinic_user_id"]
+            isOneToOne: false
+            referencedRelation: "clinic_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clinic_odontograms: {
+        Row: {
+          clinic_user_id: string | null
+          condition: string
+          created_at: string
+          date: string
+          faces: string[] | null
+          id: string
+          item_id: string | null
+          notes: string | null
+          patient_id: string
+          status: string
+          tooth: string
+        }
+        ComputedFields: never
+        Insert: {
+          clinic_user_id?: string | null
+          condition: string
+          created_at?: string
+          date?: string
+          faces?: string[] | null
+          id?: string
+          item_id?: string | null
+          notes?: string | null
+          patient_id: string
+          status?: string
+          tooth: string
+        }
+        Update: {
+          clinic_user_id?: string | null
+          condition?: string
+          created_at?: string
+          date?: string
+          faces?: string[] | null
+          id?: string
+          item_id?: string | null
+          notes?: string | null
+          patient_id?: string
+          status?: string
+          tooth?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinic_odontograms_clinic_user_id_fkey"
+            columns: ["clinic_user_id"]
+            isOneToOne: false
+            referencedRelation: "clinic_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clinic_patients: {
+        Row: {
+          address: Json | null
+          allergies: string[] | null
+          birth_date: string | null
+          clinic_user_id: string | null
+          conditions: string[] | null
+          cpf: string | null
+          created_at: string
+          email: string | null
+          gender: string | null
+          id: string
+          insurance: string | null
+          name: string
+          notes: string | null
+          phone: string | null
+          tags: string[] | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: Json | null
+          allergies?: string[] | null
+          birth_date?: string | null
+          clinic_user_id?: string | null
+          conditions?: string[] | null
+          cpf?: string | null
+          created_at?: string
+          email?: string | null
+          gender?: string | null
+          id: string
+          insurance?: string | null
+          name: string
+          notes?: string | null
+          phone?: string | null
+          tags?: string[] | null
+          updated_at?: string
+        }
+        Update: {
+          address?: Json | null
+          allergies?: string[] | null
+          birth_date?: string | null
+          clinic_user_id?: string | null
+          conditions?: string[] | null
+          cpf?: string | null
+          created_at?: string
+          email?: string | null
+          gender?: string | null
+          id?: string
+          insurance?: string | null
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          tags?: string[] | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinic_patients_clinic_user_id_fkey"
+            columns: ["clinic_user_id"]
+            isOneToOne: false
+            referencedRelation: "clinic_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clinic_transactions: {
+        Row: {
+          amount: number
+          category: string
+          clinic_user_id: string | null
+          created_at: string
+          date: string
+          description: string
+          due_date: string
+          id: string
+          method: string
+          patient_id: string | null
+          plan_id: string | null
+          status: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          category: string
+          clinic_user_id?: string | null
+          created_at?: string
+          date: string
+          description: string
+          due_date: string
+          id: string
+          method?: string
+          patient_id?: string | null
+          plan_id?: string | null
+          status?: string
+          type: string
+        }
+        Update: {
+          amount?: number
+          category?: string
+          clinic_user_id?: string | null
+          created_at?: string
+          date?: string
+          description?: string
+          due_date?: string
+          id?: string
+          method?: string
+          patient_id?: string | null
+          plan_id?: string | null
+          status?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinic_transactions_clinic_user_id_fkey"
+            columns: ["clinic_user_id"]
+            isOneToOne: false
+            referencedRelation: "clinic_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clinic_treatment_plans: {
+        Row: {
+          approved_at: string | null
+          clinic_user_id: string | null
+          created_at: string
+          discount: number | null
+          id: string
+          installments: number | null
+          items: NonNullable<Json>
+          method: string | null
+          patient_id: string
+          professional_id: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          clinic_user_id?: string | null
+          created_at?: string
+          discount?: number | null
+          id: string
+          installments?: number | null
+          items?: NonNullable<Json>
+          method?: string | null
+          patient_id: string
+          professional_id: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          approved_at?: string | null
+          clinic_user_id?: string | null
+          created_at?: string
+          discount?: number | null
+          id?: string
+          installments?: number | null
+          items?: NonNullable<Json>
+          method?: string | null
+          patient_id?: string
+          professional_id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinic_treatment_plans_clinic_user_id_fkey"
+            columns: ["clinic_user_id"]
+            isOneToOne: false
+            referencedRelation: "clinic_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clinic_users: {
+        Row: {
+          avatar: string | null
+          clinic_name: string
+          created_at: string
+          cro: string | null
+          email: string
+          eva_user_id: string | null
+          id: string
+          is_active: boolean
+          name: string
+          password_hash: string
+          phone: string | null
+          role: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar?: string | null
+          clinic_name?: string
+          created_at?: string
+          cro?: string | null
+          email: string
+          eva_user_id?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          password_hash: string
+          phone?: string | null
+          role?: string
+          updated_at?: string
+        }
+        Update: {
+          avatar?: string | null
+          clinic_name?: string
+          created_at?: string
+          cro?: string | null
+          email?: string
+          eva_user_id?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          password_hash?: string
+          phone?: string | null
+          role?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       closed_bill_cycles: {
         Row: {
           bank_account_id: string | null
@@ -625,6 +1700,7 @@ export type Database = {
           note: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bank_account_id?: string | null
           closed_at?: string
@@ -672,6 +1748,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cnpj: string
           created_at?: string | null
@@ -702,6 +1779,7 @@ export type Database = {
           parent_card_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bank_account_id: string
           closing_day: number
@@ -752,6 +1830,46 @@ export type Database = {
           },
         ]
       }
+      eva_knowledge: {
+        Row: {
+          company_id: string | null
+          content: string | null
+          created_at: string
+          error: string | null
+          file_name: string
+          file_path: string
+          file_type: string
+          id: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id?: string | null
+          content?: string | null
+          created_at?: string
+          error?: string | null
+          file_name: string
+          file_path: string
+          file_type: string
+          id?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          company_id?: string | null
+          content?: string | null
+          created_at?: string
+          error?: string | null
+          file_name?: string
+          file_path?: string
+          file_type?: string
+          id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       goal_movements: {
         Row: {
           amount: number
@@ -762,6 +1880,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string | null
@@ -810,6 +1929,7 @@ export type Database = {
           target_amount: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           allocation_mode?: string
           allocation_percent?: number
@@ -869,6 +1989,7 @@ export type Database = {
           resource_id: string | null
           resource_type: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_user_id: string
@@ -904,6 +2025,7 @@ export type Database = {
           token: string
           workspace_id: string | null
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           created_at?: string
@@ -952,6 +2074,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_digit?: string | null
           account_number?: string | null
@@ -1002,7 +2125,7 @@ export type Database = {
           company_id: string | null
           connector_id: number | null
           created_at: string
-          encrypted_meta: Json
+          encrypted_meta: NonNullable<Json>
           id: string
           initial_balance_synced: number | null
           institution_name: string | null
@@ -1015,12 +2138,13 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bank_account_id: string
           company_id?: string | null
           connector_id?: number | null
           created_at?: string
-          encrypted_meta?: Json
+          encrypted_meta?: NonNullable<Json>
           id?: string
           initial_balance_synced?: number | null
           institution_name?: string | null
@@ -1038,7 +2162,7 @@ export type Database = {
           company_id?: string | null
           connector_id?: number | null
           created_at?: string
-          encrypted_meta?: Json
+          encrypted_meta?: NonNullable<Json>
           id?: string
           initial_balance_synced?: number | null
           institution_name?: string | null
@@ -1062,6 +2186,7 @@ export type Database = {
           updated_at: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           hours_per_month?: number | null
           id?: string
@@ -1087,6 +2212,7 @@ export type Database = {
           procedure_id: string | null
           value: number | null
         }
+        ComputedFields: never
         Insert: {
           description: string
           id?: string
@@ -1118,6 +2244,7 @@ export type Database = {
           name: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           desired_price?: number | null
@@ -1139,9 +2266,9 @@ export type Database = {
       pricing_v2_configurations: {
         Row: {
           company_id: string | null
-          day_overrides: Json
+          day_overrides: NonNullable<Json>
           days_per_week: number | null
-          excluded_days: Json
+          excluded_days: NonNullable<Json>
           hours_per_day: number | null
           hours_per_month: number
           id: string
@@ -1152,14 +2279,15 @@ export type Database = {
           tax_rate: number
           updated_at: string | null
           user_id: string
-          weekday_schedule: Json
-          work_weekdays: Json
+          weekday_schedule: NonNullable<Json>
+          work_weekdays: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           company_id?: string | null
-          day_overrides?: Json
+          day_overrides?: NonNullable<Json>
           days_per_week?: number | null
-          excluded_days?: Json
+          excluded_days?: NonNullable<Json>
           hours_per_day?: number | null
           hours_per_month?: number
           id?: string
@@ -1170,14 +2298,14 @@ export type Database = {
           tax_rate?: number
           updated_at?: string | null
           user_id: string
-          weekday_schedule?: Json
-          work_weekdays?: Json
+          weekday_schedule?: NonNullable<Json>
+          work_weekdays?: NonNullable<Json>
         }
         Update: {
           company_id?: string | null
-          day_overrides?: Json
+          day_overrides?: NonNullable<Json>
           days_per_week?: number | null
-          excluded_days?: Json
+          excluded_days?: NonNullable<Json>
           hours_per_day?: number | null
           hours_per_month?: number
           id?: string
@@ -1188,8 +2316,8 @@ export type Database = {
           tax_rate?: number
           updated_at?: string | null
           user_id?: string
-          weekday_schedule?: Json
-          work_weekdays?: Json
+          weekday_schedule?: NonNullable<Json>
+          work_weekdays?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -1214,6 +2342,7 @@ export type Database = {
           user_id: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           category?: string
           company_id?: string | null
@@ -1263,6 +2392,7 @@ export type Database = {
           unit_type: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           description?: string
           id?: string
@@ -1298,6 +2428,7 @@ export type Database = {
           quantity: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id?: string | null
           created_at?: string | null
@@ -1337,7 +2468,13 @@ export type Database = {
           transaction_form_fields: Json | null
           updated_at: string | null
           whatsapp_number: string | null
+          whatsapp_reminders_days: number[] | null
+          whatsapp_reminders_enabled: boolean | null
+          whatsapp_reminders_last_sent_date: string | null
+          whatsapp_reminders_time: string | null
+          whatsapp_reminders_weekdays_only: boolean | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           cpf?: string | null
@@ -1346,6 +2483,11 @@ export type Database = {
           transaction_form_fields?: Json | null
           updated_at?: string | null
           whatsapp_number?: string | null
+          whatsapp_reminders_days?: number[] | null
+          whatsapp_reminders_enabled?: boolean | null
+          whatsapp_reminders_last_sent_date?: string | null
+          whatsapp_reminders_time?: string | null
+          whatsapp_reminders_weekdays_only?: boolean | null
         }
         Update: {
           avatar_url?: string | null
@@ -1355,6 +2497,11 @@ export type Database = {
           transaction_form_fields?: Json | null
           updated_at?: string | null
           whatsapp_number?: string | null
+          whatsapp_reminders_days?: number[] | null
+          whatsapp_reminders_enabled?: boolean | null
+          whatsapp_reminders_last_sent_date?: string | null
+          whatsapp_reminders_time?: string | null
+          whatsapp_reminders_weekdays_only?: boolean | null
         }
         Relationships: []
       }
@@ -1399,6 +2546,7 @@ export type Database = {
           user_id: string
           wallet_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           attachment_url?: string | null
@@ -1539,6 +2687,7 @@ export type Database = {
           subscription_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           coupon_id: string
           id?: string
@@ -1578,6 +2727,7 @@ export type Database = {
           max_uses: number | null
           used_count: number
         }
+        ComputedFields: never
         Insert: {
           applies_to_cycle?: string | null
           applies_to_plan_slug?: string | null
@@ -1613,7 +2763,7 @@ export type Database = {
           created_at: string
           description: string | null
           extra_user_price_cents: number
-          features: Json
+          features: NonNullable<Json>
           id: string
           is_active: boolean
           max_accounts: number | null
@@ -1626,11 +2776,12 @@ export type Database = {
           sort_order: number
           yearly_price_cents: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
           extra_user_price_cents?: number
-          features?: Json
+          features?: NonNullable<Json>
           id?: string
           is_active?: boolean
           max_accounts?: number | null
@@ -1647,7 +2798,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           extra_user_price_cents?: number
-          features?: Json
+          features?: NonNullable<Json>
           id?: string
           is_active?: boolean
           max_accounts?: number | null
@@ -1685,6 +2836,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           asaas_subscription_id?: string | null
           billing_cycle?: string
@@ -1748,6 +2900,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cnpj?: string | null
           company_id?: string | null
@@ -1773,6 +2926,74 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      system_notices: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          seen_at: string | null
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          seen_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          seen_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      transaction_audit_logs: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          entity: string
+          entity_id: string | null
+          id: string
+          new_data: Json | null
+          old_data: Json | null
+          source: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          entity: string
+          entity_id?: string | null
+          id?: string
+          new_data?: Json | null
+          old_data?: Json | null
+          source?: string | null
+          user_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          entity?: string
+          entity_id?: string | null
+          id?: string
+          new_data?: Json | null
+          old_data?: Json | null
+          source?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       transactions: {
         Row: {
@@ -1815,6 +3036,7 @@ export type Database = {
           user_id: string
           wallet_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           attachment_url?: string | null
@@ -1963,6 +3185,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id?: string | null
           created_at?: string | null
@@ -1995,6 +3218,7 @@ export type Database = {
           member_user_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active_owner_id: string
           member_user_id: string
@@ -2015,6 +3239,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -2039,10 +3264,11 @@ export type Database = {
           created_at: string
           expires_at: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           suggested_category_name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action_type?: string
           category_type?: string
@@ -2050,7 +3276,7 @@ export type Database = {
           created_at?: string
           expires_at?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           suggested_category_name: string
           user_id: string
         }
@@ -2061,7 +3287,7 @@ export type Database = {
           created_at?: string
           expires_at?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           suggested_category_name?: string
           user_id?: string
         }
@@ -2081,6 +3307,7 @@ export type Database = {
           message_id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           message_id: string
@@ -2100,6 +3327,7 @@ export type Database = {
           resource_type: string
           workspace_member_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           resource_id: string
@@ -2135,6 +3363,7 @@ export type Database = {
           status: string
           workspace_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by_hub?: boolean
@@ -2177,6 +3406,7 @@ export type Database = {
           name: string
           owner_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -2195,11 +3425,73 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      agenda_patient_my_appointments: {
+        Row: {
+          clinic_id: string | null
+          dentist_id: string | null
+          dentist_name: string | null
+          dentist_specialty: string | null
+          ends_at: string | null
+          id: string | null
+          patient_id: string | null
+          procedure: string | null
+          starts_at: string | null
+          status: Database["public"]["Enums"]["agenda_appt_status"] | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "agenda_appointments_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agenda_appointments_dentist_id_fkey"
+            columns: ["dentist_id"]
+            isOneToOne: false
+            referencedRelation: "agenda_dentists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
+      agenda_can_edit_dentist: {
+        Args: { p_clinic: string; p_dentist: string }
+        Returns: boolean
+      }
+      agenda_can_view_dentist: {
+        Args: { p_clinic: string; p_dentist: string }
+        Returns: boolean
+      }
+      agenda_member_of: {
+        Args: { p_clinic: string }
+        Returns: {
+          active: boolean
+          allowed_dentists: string[] | null
+          clinic_id: string
+          created_at: string
+          dentist_id: string | null
+          id: string
+          patient_id: string | null
+          role: Database["public"]["Enums"]["agenda_member_role"]
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "agenda_clinic_members"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      check_eva_subscriber_by_email: { Args: { _email: string }; Returns: Json }
       compute_cycle_key: { Args: { payment_date: string }; Returns: string }
-      enforce_subscription_delinquency: { Args: never; Returns: number }
+      enforce_subscription_delinquency: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       get_account_balance: {
         Args: { account_id_param: string }
         Returns: number
@@ -2229,7 +3521,7 @@ export type Database = {
         Returns: string
       }
       get_public_tables: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           table_name: string
         }[]
@@ -2262,16 +3554,41 @@ export type Database = {
         Returns: boolean
       }
       list_tables: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           table_name: string
         }[]
       }
-      purge_old_hub_audit_log: { Args: never; Returns: number }
+      log_import_batch: {
+        Args: { _count: number; _label: string; _owner: string; _total: number }
+        Returns: undefined
+      }
+      owns_clinic_user: { Args: { _cid: string }; Returns: boolean }
+      purge_old_hub_audit_log: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       subscription_access_ok: { Args: { _uid: string }; Returns: boolean }
     }
     Enums: {
       account_type: "Conta Corrente" | "Poupança"
+      agenda_appt_kind: "consulta" | "retorno" | "encaixe"
+      agenda_appt_status:
+        | "agendado"
+        | "confirmado"
+        | "recepcao"
+        | "atendimento"
+        | "concluido"
+        | "faltou"
+        | "cancelado"
+      agenda_block_kind:
+        | "bloqueio"
+        | "folga"
+        | "feriado"
+        | "intervalo"
+        | "manutencao"
+      agenda_block_scope: "clinic" | "dentist" | "chair"
+      agenda_member_role: "admin" | "dentist" | "reception" | "patient"
       bank_account_type: "Conta Corrente" | "Poupança"
       recurring_frequency: "monthly" | "weekly" | "yearly"
       transaction_status: "Pendente" | "Pago"
@@ -2404,6 +3721,25 @@ export const Constants = {
   public: {
     Enums: {
       account_type: ["Conta Corrente", "Poupança"],
+      agenda_appt_kind: ["consulta", "retorno", "encaixe"],
+      agenda_appt_status: [
+        "agendado",
+        "confirmado",
+        "recepcao",
+        "atendimento",
+        "concluido",
+        "faltou",
+        "cancelado",
+      ],
+      agenda_block_kind: [
+        "bloqueio",
+        "folga",
+        "feriado",
+        "intervalo",
+        "manutencao",
+      ],
+      agenda_block_scope: ["clinic", "dentist", "chair"],
+      agenda_member_role: ["admin", "dentist", "reception", "patient"],
       bank_account_type: ["Conta Corrente", "Poupança"],
       recurring_frequency: ["monthly", "weekly", "yearly"],
       transaction_status: ["Pendente", "Pago"],
