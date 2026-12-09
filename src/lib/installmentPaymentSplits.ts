@@ -46,6 +46,7 @@ export function installmentSplitsRemaining(
 export function validateInstallmentSplits(
   installmentAmount: number,
   parts: InstallmentSplitPart[],
+  transactionType: "receita" | "despesa" = "receita",
 ): string | null {
   if (!parts.length) return "Adicione ao menos uma forma de pagamento.";
   for (const p of parts) {
@@ -53,9 +54,17 @@ export function validateInstallmentSplits(
     if (toCents(p.amount) <= 0) return "Cada parte precisa ter valor maior que zero.";
     const acc = parseFlexibleAccount(p.account || "");
     const isCard = p.method === "Cartão de Crédito" || p.method === "Cartão de Débito";
-    if (isCard && acc.card_terminal_id) continue;
+    if (transactionType === "receita" && isCard) {
+      if (!acc.card_terminal_id) return "Escolha a maquininha do cartão.";
+      continue;
+    }
+    if (transactionType === "despesa" && acc.card_terminal_id) return "Selecione o cartão ou a conta utilizada na despesa.";
+    if (transactionType === "despesa" && p.method === "Cartão de Crédito") {
+      if (!acc.credit_card_id) return "Selecione o cartão de crédito da despesa.";
+      continue;
+    }
+    if (transactionType === "despesa" && p.method === "Cartão de Débito" && !acc.bank_account_id) return "Selecione a conta bancária da despesa.";
     if (p.method === "Dinheiro" && !acc.wallet_id) return "Selecione a carteira da parte em Dinheiro.";
-    if (p.method === "Cartão de Crédito" && !acc.credit_card_id && !acc.bank_account_id) return "Escolha a maquininha do cartão.";
     if (!acc.bank_account_id && !acc.wallet_id && !acc.credit_card_id) return `Selecione a conta da parte em ${p.method}.`;
   }
   const rem = installmentSplitsRemaining(installmentAmount, parts);

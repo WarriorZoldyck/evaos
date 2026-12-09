@@ -1,5 +1,7 @@
 # Security boundaries
 
+- Installment previews and split validation receive the transaction type explicitly; expense card payments preserve the payer's card/account and never enter terminal MDR processing, so purchases cannot become receivables.
+
 - Statement fingerprints must distinguish identical occurrences across all source rows and reuse those keys for dedupe, creation and grouped links; legitimate repeated bank movements must not collide on import.
 
 - Installment card receipts reuse PaymentMethodFields and MdrInfoCard; keep modality selection mounted while choosing a terminal so the method and terminal cannot reset each other.

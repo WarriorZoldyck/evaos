@@ -703,7 +703,7 @@ export function TransactionFormModal({
       bank_account_id: data.bank_account_id || null,
       credit_card_id: data.credit_card_id || null,
       wallet_id: data.wallet_id || null,
-      card_terminal_id: data.card_terminal_id || null,
+      card_terminal_id: isReceita ? data.card_terminal_id || null : null,
       supplier_id: activeTab === "despesa" && data.supplier_id ? data.supplier_id : null,
       client_id: activeTab === "receita" && data.client_id ? data.client_id : null,
       contact_name: data.contact_name?.trim() || null,
@@ -892,9 +892,9 @@ export function TransactionFormModal({
           customStatus: customInstallmentStatuses[instNum],
         });
 
-        const parts = flexiblePaymentEnabled && !data.card_terminal_id ? customInstallmentPayments[instNum] : undefined;
+        const parts = flexiblePaymentEnabled && !selectedTerminal ? customInstallmentPayments[instNum] : undefined;
         if (parts && parts.length > 0) {
-          const splitErr = validateInstallmentSplits(amount, parts);
+          const splitErr = validateInstallmentSplits(amount, parts, isReceita ? "receita" : "despesa");
           if (splitErr) {
             toast.error(`Parcela ${instNum}: ${splitErr}`);
             setSaving(false);
@@ -902,7 +902,7 @@ export function TransactionFormModal({
           }
           for (const part of parts) {
             const accFields = parseFlexibleAccount(part.account);
-            if (accFields.card_terminal_id) {
+            if (isReceita && accFields.card_terminal_id) {
               const term = filteredCardTerminals.find((t) => t.id === accFields.card_terminal_id);
               if (!term) {
                 toast.error(`Parcela ${instNum}: escolha a maquininha do cartão.`);
@@ -990,6 +990,7 @@ export function TransactionFormModal({
               bank_account_id: accFields.bank_account_id,
               wallet_id: accFields.wallet_id,
               credit_card_id: accFields.credit_card_id,
+              card_terminal_id: null,
               series_id: seriesId,
               installment_number: instNum,
               installments_total: count,
@@ -1511,7 +1512,7 @@ function MainFormContent({
 
   // Terminal-aware preview: compute net amount and D+N interval for all terminal scenarios
   const terminalPreview = (() => {
-    if (!watchCardTerminalId || !watchAmount) return null;
+    if (activeTab !== "receita" || !watchCardTerminalId || !watchAmount) return null;
     const terminal = cardTerminals.find((t) => t.id === watchCardTerminalId);
     if (!terminal) return null;
 
@@ -1993,6 +1994,7 @@ function MainFormContent({
                   )}
                   {interestPreview && watchPaymentDate && (
                     <InstallmentPreviewTable
+                      transactionType={activeTab}
                       totalAmount={watchAmount}
                       installmentsCount={watchInstallmentsCount}
                       paymentDate={

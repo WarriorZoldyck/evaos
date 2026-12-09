@@ -34,14 +34,14 @@ describe("installmentPaymentSplits", () => {
       validateInstallmentSplits(1000, [
         { method: "Cartão de Crédito", account: "card:c1", amount: 400 },
         { method: "Boleto", account: "bank:b1", amount: 600 },
-      ]),
+      ], "despesa"),
     ).toBeNull();
 
     expect(
       validateInstallmentSplits(1000, [
         { method: "Cartão de Crédito", account: "card:c1", amount: 400 },
         { method: "Cheque", account: "", amount: 500 },
-      ]),
+      ], "despesa"),
     ).not.toBeNull();
 
     expect(

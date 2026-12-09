@@ -69,6 +69,7 @@ interface ModalitySetting {
 }
 
 interface InstallmentPreviewTableProps {
+  transactionType?: "receita" | "despesa";
   /** Título usado no resumo para download (ex.: descrição do lançamento). */
   summaryTitle?: string;
   totalAmount: number;
@@ -103,6 +104,7 @@ interface InstallmentPreviewTableProps {
 }
 
 export function InstallmentPreviewTable({
+  transactionType = "receita",
   totalAmount,
   installmentsCount,
   paymentDate,
@@ -133,6 +135,7 @@ export function InstallmentPreviewTable({
   cardTerminals = [],
   summaryTitle = "",
 }: InstallmentPreviewTableProps) {
+  const isReceipt = transactionType === "receita";
   const isCardMethod = (m: string) => m === "Cartão de Crédito" || m === "Cartão de Débito";
   const [distribute, setDistribute] = useState(true);
 
@@ -235,18 +238,18 @@ export function InstallmentPreviewTable({
   useEffect(() => {
     if (!showInstallmentRows || selectedModalities.length !== 1 || !onCustomPaymentsChange) return;
     const m = selectedModalities[0];
-    const acc = modalitiesConfig[m]?.account || "";
+    const acc = (defaultMethod === m ? defaultAccount : "") || modalitiesConfig[m]?.account || "";
     const next: Record<number, InstallmentSplitPart[]> = {};
     let changed = false;
     for (const inst of installments) {
       const cur = customPayments[inst.number];
       if (cur && cur.length > 1) { next[inst.number] = cur; continue; }
       const expectedStatus = getInstallmentStatus(inst.number, inst.date);
-      if (cur && cur.length === 1 && cur[0].method === m && Math.abs(cur[0].amount - inst.amount) < 0.005 && (cur[0].account || !acc) && cur[0].status === expectedStatus) {
+      if (cur && cur.length === 1 && cur[0].method === m && Math.abs(cur[0].amount - inst.amount) < 0.005 && (!acc || cur[0].account === acc) && cur[0].status === expectedStatus) {
         next[inst.number] = cur;
       } else {
         changed = true;
-        next[inst.number] = [{ method: m, account: cur?.[0]?.method === m && cur[0].account ? cur[0].account : acc, amount: inst.amount, status: expectedStatus }];
+        next[inst.number] = [{ method: m, account: acc || (cur?.[0]?.method === m ? cur[0].account : ""), amount: inst.amount, status: expectedStatus }];
       }
     }
     if (Object.keys(customPayments).length !== installments.length) changed = true;
@@ -254,7 +257,7 @@ export function InstallmentPreviewTable({
       onCustomPaymentsChange(next);
       if (onFlexiblePaymentEnabledChange && !flexiblePaymentEnabled) onFlexiblePaymentEnabledChange(true);
     }
-  }, [selectedModalities, installments, modalitiesConfig, showInstallmentRows, mainStatus, customStatuses]);
+  }, [selectedModalities, installments, modalitiesConfig, showInstallmentRows, mainStatus, customStatuses, defaultAccount, defaultMethod]);
 
   const total = useMemo(
     () => installments.reduce((sum, inst) => sum + inst.amount, 0),
@@ -480,7 +483,7 @@ export function InstallmentPreviewTable({
         nextPayments[instNum] = [
           {
             method: cfg.method,
-            account: isCardMethod(cfg.method)
+            account: isReceipt && isCardMethod(cfg.method)
               ? (cfg.account?.startsWith("terminal:") ? cfg.account : "")
               : (cfg.account || defaultAccount || ""),
             amount: instAmount,
@@ -560,7 +563,11 @@ export function InstallmentPreviewTable({
   };
 
   const accountOptionsFor = (m: string) => (
-    m === "Dinheiro"
+    !isReceipt && m === "Cartão de Crédito"
+      ? creditCards.map((c) => ({ v: `card:${c.id}`, l: c.name }))
+      : !isReceipt && m === "Cartão de Débito"
+      ? bankAccounts.map((a) => ({ v: `bank:${a.id}`, l: a.name }))
+      : m === "Dinheiro"
       ? [...wallets.map((w) => ({ v: `wallet:${w.id}`, l: `👛 ${w.name}` })), ...bankAccounts.map((a) => ({ v: `bank:${a.id}`, l: `🏦 ${a.name}` }))]
       : [...bankAccounts.map((a) => ({ v: `bank:${a.id}`, l: `🏦 ${a.name}` })), ...wallets.map((w) => ({ v: `wallet:${w.id}`, l: `👛 ${w.name}` }))]
   );
@@ -570,7 +577,7 @@ export function InstallmentPreviewTable({
     return (
       <div className="space-y-1 pt-1">
         <Label className="text-[10px] text-muted-foreground uppercase tracking-wider">
-          {mName === "Dinheiro" ? "Carteira" : "Conta bancária (onde cai)"}
+          {mName === "Dinheiro" ? "Carteira" : !isReceipt && mName === "Cartão de Crédito" ? "Cartão utilizado" : isReceipt ? "Conta bancária (onde cai)" : "Conta utilizada no pagamento"}
         </Label>
         <Select
           value={cfg.account && !cfg.account.startsWith("terminal:") ? cfg.account : undefined}
@@ -584,7 +591,7 @@ export function InstallmentPreviewTable({
           }}
         >
           <SelectTrigger className={cn("h-7 text-xs", !cfg.account && "border-destructive")} aria-label={`Conta de ${mName}`}>
-            <SelectValue placeholder={mName === "Dinheiro" ? "Escolha a carteira" : "Escolha a conta"} />
+            <SelectValue placeholder={mName === "Dinheiro" ? "Escolha a carteira" : !isReceipt && mName === "Cartão de Crédito" ? "Escolha o cartão" : "Escolha a conta"} />
           </SelectTrigger>
           <SelectContent>
             {opts.length === 0 && <div className="px-2 py-1.5 text-xs text-muted-foreground">Cadastre em Contas</div>}
@@ -615,7 +622,7 @@ export function InstallmentPreviewTable({
       const nonTerminalParts: InstallmentSplitPart[] = [];
 
       for (const part of parts) {
-        if (part.account?.startsWith("terminal:") && cardTerminals.length > 0) {
+        if (isReceipt && part.account?.startsWith("terminal:") && cardTerminals.length > 0) {
           const tid = part.account.slice(9);
           const term = cardTerminals.find((t) => t.id === tid);
           if (term) {
@@ -677,7 +684,7 @@ export function InstallmentPreviewTable({
           date: inst.date,
           methodLabel: nonTerminalParts.map((p) => p.method || "—").join(" + "),
           accountLabel: nonTerminalParts
-            .map((p) => (p.account ? accountLabel(p.account) : isCardMethod(p.method) ? "Falta maquininha" : "Falta conta"))
+            .map((p) => (p.account ? accountLabel(p.account) : isReceipt && isCardMethod(p.method) ? "Falta maquininha" : p.method === "Cartão de Crédito" ? "Falta cartão" : "Falta conta"))
             .join(" + "),
           hasMissingAccount: nonTerminalParts.some((p) => !p.account),
           status: getInstallmentStatus(inst.number, inst.date),
@@ -687,7 +694,7 @@ export function InstallmentPreviewTable({
     }
 
     return rows.sort((a, b) => a.date.getTime() - b.date.getTime());
-  }, [installments, customPayments, customStatuses, mainStatus, cardTerminals, paymentDate, bankAccounts, wallets, creditCards]);
+  }, [installments, customPayments, customStatuses, mainStatus, cardTerminals, paymentDate, bankAccounts, wallets, creditCards, isReceipt, defaultAccount]);
 
   const summaryTotal = useMemo(
     () => summaryRows.reduce((sum, r) => sum + r.amount, 0),
@@ -788,7 +795,7 @@ export function InstallmentPreviewTable({
           })}
         </div>
 
-        {selectedModalities.length === 1 && showInstallmentRows && !isCardMethod(selectedModalities[0]) && (
+        {selectedModalities.length === 1 && showInstallmentRows && (!isCardMethod(selectedModalities[0]) || (!isReceipt && !paymentFields)) && (
           <div className="pt-2 border-t border-border/60 max-w-sm">
             {renderAccountSelect(selectedModalities[0], modalitiesConfig[selectedModalities[0]] || { method: selectedModalities[0], amount: totalAmount, installments: n, account: "" })}
           </div>
@@ -863,7 +870,7 @@ export function InstallmentPreviewTable({
                         />
                       </div>
                     </div>
-                    {isCardMethod(mName) && cardTerminals.length > 0 && (() => {
+                    {isReceipt && isCardMethod(mName) && cardTerminals.length > 0 && (() => {
                       const tid = cfg.account?.startsWith("terminal:") ? cfg.account.slice(9) : "";
                       const term = cardTerminals.find((t) => t.id === tid);
                       return (
@@ -896,8 +903,8 @@ export function InstallmentPreviewTable({
                         </div>
                       );
                     })()}
-                    {!isCardMethod(mName) && renderAccountSelect(mName, cfg)}
-                    {!(isCardMethod(mName) && cardTerminals.length > 0 && cfg.account?.startsWith("terminal:")) && (
+                    {(!isReceipt || !isCardMethod(mName)) && renderAccountSelect(mName, cfg)}
+                    {!(isReceipt && isCardMethod(mName) && cardTerminals.length > 0 && cfg.account?.startsWith("terminal:")) && (
                       <>
                         <div className="grid grid-cols-2 gap-2 pt-1">
                           <div>
@@ -990,7 +997,7 @@ export function InstallmentPreviewTable({
                   <TableHead className="h-8 text-[11px] w-10">#</TableHead>
                   <TableHead className="h-8 text-[11px]">Vencimento</TableHead>
                   <TableHead className="h-8 text-[11px]">Forma</TableHead>
-                  <TableHead className="h-8 text-[11px]">Conta / Maquininha</TableHead>
+                  <TableHead className="h-8 text-[11px]">{isReceipt ? "Conta / Maquininha" : "Conta / Cartão"}</TableHead>
                   <TableHead className="h-8 text-[11px]">Status</TableHead>
                   <TableHead className="h-8 text-[11px] text-right">Valor</TableHead>
                 </TableRow>

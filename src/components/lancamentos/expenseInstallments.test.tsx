@@ -1,0 +1,83 @@
+import { useState } from "react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useForm } from "react-hook-form";
+import { Form } from "@/components/ui/form";
+import { Button } from "@/components/ui/button";
+import type { CreditCard, CardTerminalInfo } from "@/hooks/useTransactions";
+import { validateInstallmentSplits, type InstallmentSplitPart } from "@/lib/installmentPaymentSplits";
+import { InstallmentPreviewTable } from "./InstallmentPreviewTable";
+import { PaymentMethodFields } from "./PaymentMethodFields";
+
+beforeAll(() => { Element.prototype.scrollIntoView = vi.fn(); });
+afterEach(cleanup);
+
+describe("expense installment card selection", () => {
+  it.each([null, "empresa"])("preserves the expense card in context %s without a terminal or MDR", async (companyId) => {
+    const save = vi.fn();
+    const card = { id: "itau-joao", name: "Itaú João", closing_day: 5, due_day: 15 } as CreditCard;
+    function ExpenseForm() {
+      const form = useForm({ defaultValues: { payment_method: "", credit_card_id: "", card_terminal_id: "", bank_account_id: "", wallet_id: "", competence_date: new Date(2026, 11, 9) } });
+      const [method, setMethod] = useState("");
+      const [payments, setPayments] = useState<Record<number, InstallmentSplitPart[]>>({});
+      return <Form {...form}><form onSubmit={form.handleSubmit(() => save({ company_id: companyId, payments, ...form.getValues() }))}>
+        <InstallmentPreviewTable transactionType="despesa" totalAmount={2000} installmentsCount={2}
+          paymentDate={new Date(2026, 11, 15)} intervalType="monthly" interestRate={0}
+          customAmounts={{}} onCustomAmountsChange={() => {}} customPayments={payments} onCustomPaymentsChange={setPayments}
+          creditCards={[card]} defaultMethod={method} defaultAccount={form.watch("credit_card_id") ? `card:${form.watch("credit_card_id")}` : ""}
+          onModalitiesChange={(methods) => { const next = methods.length === 1 ? methods[0] : ""; setMethod(next); form.setValue("payment_method", next); }}
+          paymentFields={method ? <PaymentMethodFields form={form} activeTab="despesa" paymentMethod={method}
+            creditCards={[card]} bankAccounts={[]} wallets={[]} cardTerminals={[]} /> : undefined}
+        />
+        <Button type="submit">Salvar</Button>
+      </form></Form>;
+    }
+    render(<ExpenseForm />);
+    fireEvent.click(screen.getByRole("button", { name: /Cartão de Crédito/ }));
+    fireEvent.click(screen.getByRole("combobox"));
+    fireEvent.click(await screen.findByRole("option", { name: "Itaú João" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0][0]).toMatchObject({ company_id: companyId, credit_card_id: "itau-joao", card_terminal_id: "", payments: {
+      1: [{ method: "Cartão de Crédito", account: "card:itau-joao", amount: 1000 }],
+      2: [{ method: "Cartão de Crédito", account: "card:itau-joao", amount: 1000 }],
+    } });
+    for (const part of Object.values(save.mock.calls[0][0].payments) as InstallmentSplitPart[][]) {
+      expect(validateInstallmentSplits(1000, part, "despesa")).toBeNull();
+    }
+  });
+
+  it("keeps a card selected in combined expense modalities when regenerating installments", async () => {
+    const changed = vi.fn();
+    render(<InstallmentPreviewTable transactionType="despesa" totalAmount={2000} installmentsCount={2}
+      paymentDate={new Date(2026, 11, 15)} intervalType="monthly" interestRate={0}
+      customAmounts={{}} onCustomAmountsChange={() => {}} onCustomPaymentsChange={changed}
+      defaultMethod="Cartão de Crédito" defaultAccount="card:itau-joao"
+      creditCards={[{ id: "itau-joao", name: "Itaú João" }]} bankAccounts={[{ id: "bank", name: "Conta" }]}
+      cardTerminals={[{ id: "terminal", name: "Cielo" } as CardTerminalInfo]} />);
+    fireEvent.click(screen.getByRole("button", { name: /Boleto/ }));
+    fireEvent.change(screen.getAllByRole("spinbutton")[1], { target: { value: "3" } });
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    const parts = Object.values(changed.mock.calls.at(-1)?.[0] ?? {}).flat() as InstallmentSplitPart[];
+    const cardParts = parts.filter((p) => p.method === "Cartão de Crédito");
+    expect(cardParts).toHaveLength(3);
+    expect(cardParts.map((p) => p.account)).toEqual(["card:itau-joao", "card:itau-joao", "card:itau-joao"]);
+    expect(cardParts.reduce((sum, p) => sum + p.amount, 0)).toBe(2000);
+  });
+});
+
+describe("expense and receipt payment boundaries", () => {
+  it("rejects terminals for expenses", () => {
+    expect(validateInstallmentSplits(1000, [{ method: "Cartão de Crédito", account: "terminal:cielo", amount: 1000 }], "despesa")).not.toBeNull();
+  });
+  it("requires the payer's credit card, not a bank account", () => {
+    expect(validateInstallmentSplits(1000, [{ method: "Cartão de Crédito", account: "bank:b1", amount: 1000 }], "despesa")).not.toBeNull();
+  });
+  it("accepts debit expenses with a bank account and no terminal", () => {
+    expect(validateInstallmentSplits(1000, [{ method: "Cartão de Débito", account: "bank:b1", amount: 1000 }], "despesa")).toBeNull();
+  });
+  it("still requires terminals for card receipts", () => {
+    expect(validateInstallmentSplits(1000, [{ method: "Cartão de Crédito", account: "card:c1", amount: 1000 }], "receita")).not.toBeNull();
+    expect(validateInstallmentSplits(1000, [{ method: "Cartão de Crédito", account: "terminal:cielo", amount: 1000 }], "receita")).toBeNull();
+  });
+});

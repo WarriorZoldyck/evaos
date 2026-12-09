@@ -1,5 +1,10 @@
 # Security hardening
 
+## Expense installment regression
+- [x] Separate expense card/account selection from receipt terminal processing and preserve the chosen card across installments.
+- [ ] Run expense and receipt regressions and inspect the installment flow.
+- [ ] Verify a real authenticated save; external Supabase does not provide a managed test session.
+
 ## Selected security findings (21)
 - [x] Protect terminal recalculation, Hub plan/invitation checks and member-role lookup.
 - [x] Remove financial and email data from selected server logs; neutralize Hub audit CSV formulas.
