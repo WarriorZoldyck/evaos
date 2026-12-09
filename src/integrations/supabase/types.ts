@@ -1525,6 +1525,58 @@ export type Database = {
           },
         ]
       }
+      clinic_team_invites: {
+        Row: {
+          accepted_at: string | null
+          accepted_user_id: string | null
+          clinic_name: string
+          created_at: string
+          id: string
+          invite_code: string
+          member_email: string
+          member_name: string
+          member_phone: string | null
+          owner_user_id: string
+          permissions: NonNullable<Json>
+          role_key: string
+          role_label: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          accepted_user_id?: string | null
+          clinic_name?: string
+          created_at?: string
+          id?: string
+          invite_code: string
+          member_email: string
+          member_name: string
+          member_phone?: string | null
+          owner_user_id: string
+          permissions?: NonNullable<Json>
+          role_key?: string
+          role_label?: string
+          status?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_user_id?: string | null
+          clinic_name?: string
+          created_at?: string
+          id?: string
+          invite_code?: string
+          member_email?: string
+          member_name?: string
+          member_phone?: string | null
+          owner_user_id?: string
+          permissions?: NonNullable<Json>
+          role_key?: string
+          role_label?: string
+          status?: string
+        }
+        Relationships: []
+      }
       clinic_transactions: {
         Row: {
           amount: number
@@ -3458,6 +3510,17 @@ export type Database = {
       }
     }
     Functions: {
+      accept_clinic_invite: {
+        Args: {
+          p_code: string
+          p_cro: string
+          p_email: string
+          p_name: string
+          p_password: string
+          p_phone: string
+        }
+        Returns: Json
+      }
       agenda_can_edit_dentist: {
         Args: { p_clinic: string; p_dentist: string }
         Returns: boolean
@@ -3508,6 +3571,7 @@ export type Database = {
         Args: { bank_ids: string[]; wallet_ids: string[] }
         Returns: number
       }
+      get_eva_pricing_by_email: { Args: { _email: string }; Returns: Json }
       get_hub_owner_profile: {
         Args: { _owner_id: string }
         Returns: {
@@ -3562,6 +3626,10 @@ export type Database = {
       log_import_batch: {
         Args: { _count: number; _label: string; _owner: string; _total: number }
         Returns: undefined
+      }
+      lookup_clinic_invite: {
+        Args: { p_code?: string; p_email?: string }
+        Returns: Json
       }
       owns_clinic_user: { Args: { _cid: string }; Returns: boolean }
       purge_old_hub_audit_log: {
