@@ -213,6 +213,7 @@ export default function Lancamentos() {
           wallets={wallets}
           suppliers={suppliers}
           clients={clients}
+          cardTerminals={cardTerminals}
         />
         <Button
           variant="outline"

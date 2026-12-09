@@ -23,7 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useEffectiveUserId } from "@/hooks/useEffectiveUserId";
-import type { Transaction, TransactionFilters, Category, CreditCard } from "@/hooks/useTransactions";
+import type { Transaction, TransactionFilters, Category, CreditCard, CardTerminalInfo } from "@/hooks/useTransactions";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
@@ -38,6 +38,7 @@ interface Props {
   wallets: { id: string; name: string }[];
   suppliers: { id: string; name: string }[];
   clients: { id: string; name: string }[];
+  cardTerminals?: CardTerminalInfo[];
 }
 
 const fmtBRL = (v: number) =>
@@ -46,7 +47,7 @@ const fmtDate = (d: string | null) =>
   d ? new Date(d + "T00:00:00").toLocaleDateString("pt-BR") : "—";
 
 export function ExportTransactionsButton({
-  filters, allCategories, creditCards, bankAccounts, wallets, suppliers, clients,
+  filters, allCategories, creditCards, bankAccounts, wallets, suppliers, clients, cardTerminals = [],
 }: Props) {
   const { user } = useAuth();
   const effectiveUserId = useEffectiveUserId();
@@ -109,6 +110,10 @@ export function ExportTransactionsButton({
       }
       return `Cartão: ${card.name}`;
     }
+    if (t.card_terminal_id) {
+      const term = cardTerminals.find((ct) => ct.id === t.card_terminal_id);
+      return term ? `Maquininha: ${term.name}` : "Maquininha";
+    }
     if (t.wallet_id) {
       const w = wallets.find((wl) => wl.id === t.wallet_id);
       return w ? `Carteira: ${w.name}` : "Carteira";
@@ -118,6 +123,26 @@ export function ExportTransactionsButton({
       return b ? `Banco: ${b.name}` : "Banco";
     }
     return "—";
+  };
+
+  const methodName = (t: Transaction) => {
+    if (t.payment_method) return t.payment_method;
+    if (t.credit_card_id) return "Cartão de Crédito";
+    return "—";
+  };
+
+  const terminalFeeInfo = (t: Transaction) => {
+    if (!t.card_terminal_id) return "—";
+    const term = cardTerminals.find((ct) => ct.id === t.card_terminal_id);
+    const termLabel = term?.name || "Maquininha";
+    const orig = Number(t.original_amount);
+    const net = Number(t.amount);
+    if (t.original_amount != null && orig > net) {
+      const fee = Math.round((orig - net) * 100) / 100;
+      const pct = ((fee / orig) * 100).toFixed(2).replace(".", ",");
+      return `${termLabel} (Taxa: ${fmtBRL(fee)} / ${pct}%)`;
+    }
+    return termLabel;
   };
 
   const categoryName = (t: Transaction) => {
@@ -215,7 +240,9 @@ export function ExportTransactionsButton({
       subcategoria: subcategoryName(t),
       subcategoria2: subcategory2Name(t),
       conta: accountName(t),
+      metodo: methodName(t),
       origem: originName(t),
+      maquininhaTaxa: terminalFeeInfo(t),
       tipo: t.type === "receita" ? "Receita" : "Despesa",
       status: t.status,
       sign: t.type === "receita" ? 1 : -1,
@@ -232,11 +259,11 @@ export function ExportTransactionsButton({
         return;
       }
       const rows = buildRows(txs);
-      const header = ["Data", "Competência", "Descrição", "Contato", "Categoria", "Subcategoria", "Subcategoria 2", "Conta", "Origem (Banco / Cartão)", "Tipo", "Status", "Valor"];
+      const header = ["Data", "Competência", "Descrição", "Contato", "Categoria", "Subcategoria", "Subcategoria 2", "Conta", "Método", "Cartão / Origem", "Maquininha / Taxa", "Tipo", "Status", "Valor"];
       const csv = [
         header.join(";"),
         ...rows.map((r) =>
-          [r.data, r.competencia, r.descricao, r.contato, r.categoria, r.subcategoria, r.subcategoria2, r.conta, r.origem, r.tipo, r.status, r.valor.toFixed(2).replace(".", ",")]
+          [r.data, r.competencia, r.descricao, r.contato, r.categoria, r.subcategoria, r.subcategoria2, r.conta, r.metodo, r.origem, r.maquininhaTaxa, r.tipo, r.status, r.valor.toFixed(2).replace(".", ",")]
             .map(escapeCsvCell)
             .join(";")
         ),
@@ -267,8 +294,8 @@ export function ExportTransactionsButton({
         return;
       }
       const rows = buildRows(txs);
-      const totalReceita = rows.filter((r) => r.sign > 0).reduce((s, r) => s + r.valor, 0);
-      const totalDespesa = rows.filter((r) => r.sign < 0).reduce((s, r) => s + r.valor, 0);
+      const totalReceita = rows.filter((r) => r.sign > 0).reduce((s, r) => s + Math.abs(r.valor), 0);
+      const totalDespesa = rows.filter((r) => r.sign < 0).reduce((s, r) => s + Math.abs(r.valor), 0);
       const saldo = totalReceita - totalDespesa;
 
       const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
@@ -288,24 +315,24 @@ export function ExportTransactionsButton({
 
       autoTable(doc, {
         startY: 100,
-        head: [["Data", "Descrição", "Contato", "Categoria", "Conta", "Origem (Banco / Cartão)", "Tipo", "Status", "Valor"]],
+        head: [["Data", "Descrição", "Contato", "Categoria", "Conta", "Método", "Cartão / Origem", "Maquininha / Taxa", "Tipo", "Status", "Valor"]],
         body: rows.map((r) => {
           let catFull = r.categoria;
           if (r.subcategoria !== "—") catFull += ` > ${r.subcategoria}`;
           if (r.subcategoria2 !== "—") catFull += ` > ${r.subcategoria2}`;
           return [
-            r.data, r.descricao, r.contato, catFull, r.conta, r.origem, r.tipo, r.status, r.valorFmt,
+            r.data, r.descricao, r.contato, catFull, r.conta, r.metodo, r.origem, r.maquininhaTaxa, r.tipo, r.status, r.valorFmt,
           ];
         }),
-        styles: { fontSize: 7.5, cellPadding: 4 },
+        styles: { fontSize: 7, cellPadding: 3 },
         headStyles: { fillColor: [11, 17, 32], textColor: 255 },
         columnStyles: {
-          8: { halign: "right" },
-          6: { halign: "center" },
-          7: { halign: "center" },
+          10: { halign: "right" },
+          8: { halign: "center" },
+          9: { halign: "center" },
         },
         didParseCell: (data) => {
-          if (data.section === "body" && data.column.index === 8) {
+          if (data.section === "body" && data.column.index === 10) {
             const r = rows[data.row.index];
             data.cell.styles.textColor = r.sign > 0 ? [0, 128, 0] : [200, 0, 0];
           }
@@ -355,7 +382,9 @@ export function ExportTransactionsButton({
         Subcategoria: r.subcategoria,
         "Subcategoria 2": r.subcategoria2,
         Conta: r.conta,
-        "Origem (Banco / Cartão)": r.origem,
+        "Método": r.metodo,
+        "Cartão / Origem": r.origem,
+        "Maquininha / Taxa": r.maquininhaTaxa,
         Tipo: r.tipo,
         Status: r.status,
         Valor: r.valor
