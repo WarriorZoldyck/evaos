@@ -2,7 +2,7 @@
 
 ## Expense installment regression
 - [x] Separate expense card/account selection from receipt terminal processing and preserve the chosen card across installments.
-- [ ] Run expense and receipt regressions and inspect the installment flow.
+- [x] Run expense and receipt regressions: complete form submission preserves two R$1,000 expense installments and the payer's card in both contexts; receipt terminal/MDR tests pass.
 - [ ] Verify a real authenticated save; external Supabase does not provide a managed test session.
 
 ## Selected security findings (21)
