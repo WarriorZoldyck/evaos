@@ -1,5 +1,6 @@
 // Shared AI Gateway for Supabase Edge Functions (WhatsApp Webhook, EVA Chat, Parse Bank Statement, Analysis, etc.)
-// Direct integration with Google Gemini, OpenAI, OpenRouter, and Groq. 100% free of Lovable dependencies.
+// Google remains primary; a definite credit rejection can use the managed Gateway.
+import { callLovableFallback, canUseCreditFallback } from "./lovable-ai-fallback.ts";
 
 export interface AiRequestOptions {
   model?: string;
@@ -345,7 +346,13 @@ export async function fetchAiCompletions(options: AiRequestOptions, overrideApiK
   }
 
   if (config.provider === "gemini") {
-    return await callGeminiNative(options, config);
+    const response = await callGeminiNative(options, config);
+    if (canUseCreditFallback(response.status)) {
+      console.warn("[ai-gateway] Google credits unavailable; using managed AI fallback");
+      await response.body?.cancel();
+      return await callLovableFallback(options);
+    }
+    return response;
   }
 
   return await callOpenAiCompatible(options, config);

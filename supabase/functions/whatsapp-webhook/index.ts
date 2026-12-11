@@ -2443,16 +2443,18 @@ CONTEXTO DETECTADO AUTOMATICAMENTE NO DOCUMENTO:
         hasDocument && /document has no pages|pdf is empty|0 pages/i.test(errText);
 
       let friendly = "Desculpe, tive um problema ao processar sua mensagem. Tente novamente em instantes.";
-      if (isPdfPasswordProtected) {
+      if (aiResponse.status === 402) {
+        friendly = "A leitura por IA está temporariamente indisponível. Seu arquivo não precisa ser alterado. Tente novamente mais tarde.";
+      } else if (aiResponse.status === 429) {
+        friendly = "⏳ Estou recebendo muitas mensagens agora. Tente novamente em alguns segundos.";
+      } else if (aiResponse.status === 401 || aiResponse.status === 403) {
+        friendly = "😔 A leitura por IA está temporariamente indisponível. Tente novamente mais tarde.";
+      } else if (isPdfPasswordProtected) {
         friendly = "📄 Não consegui ler este PDF porque ele está protegido por senha. Por favor, envie uma versão desbloqueada ou tire um print das informações.";
       } else if (isPdfEmpty) {
         friendly = "📄 Este documento PDF parece estar vazio ou sem páginas legíveis. Por favor, confira o arquivo ou tire um print.";
       } else if (hasDocument && aiResponse.status >= 400 && aiResponse.status < 500) {
         friendly = "📄 Não foi possível processar este PDF no momento. Por favor, tente enviar novamente ou envie um print/foto da tela.";
-      } else if (aiResponse.status === 429) {
-        friendly = "⏳ Estou recebendo muitas mensagens agora. Tente novamente em alguns segundos.";
-      } else if (aiResponse.status === 401 || aiResponse.status === 403) {
-        friendly = "😔 Desculpe, estou com um problema técnico temporário. Nossa equipe já foi notificada. Tente novamente em alguns minutos.";
       }
 
       return respond({

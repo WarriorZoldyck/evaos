@@ -1,5 +1,10 @@
 # Security hardening
 
+## AI credit outage
+- [x] Confirm Google prepayment exhaustion in WhatsApp logs; preserve the Google-primary configuration.
+- [ ] Test the managed fallback on definite payment rejection, including document/media preservation and no replay of other failures.
+- [ ] Deploy affected AI functions and verify a non-destructive connected request where a supported session is available.
+
 ## Expense installment regression
 - [x] Separate expense card/account selection from receipt terminal processing and preserve the chosen card across installments.
 - [x] Run expense and receipt regressions: complete form submission preserves two R$1,000 expense installments and the payer's card in both contexts; receipt terminal/MDR tests pass.

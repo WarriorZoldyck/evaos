@@ -1,5 +1,7 @@
 # Security boundaries
 
+- Native Gemini payment rejections may use the SDK-managed AI fallback; never replay unknown outcomes or access denials, and consume fallback streams fully before transaction parsing.
+
 - Installment previews and split validation receive the transaction type explicitly; expense card payments preserve the payer's card/account and never enter terminal MDR processing, so purchases cannot become receivables.
 
 - Statement fingerprints must distinguish identical occurrences across all source rows and reuse those keys for dedupe, creation and grouped links; legitimate repeated bank movements must not collide on import.

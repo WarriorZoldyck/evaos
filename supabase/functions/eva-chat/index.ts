@@ -427,7 +427,7 @@ ${historicalPatternsBlock}`;
         });
       }
       if (aiResponse.status === 402 || aiResponse.status === 403) {
-        return new Response(JSON.stringify({ error: "Verifique suas credenciais de IA no painel do Supabase." }), {
+        return new Response(JSON.stringify({ error: "O serviço de IA está temporariamente indisponível. Tente novamente mais tarde." }), {
           status: aiResponse.status,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
