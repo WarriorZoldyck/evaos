@@ -472,8 +472,8 @@ export function TransactionFormModal({
         setFormCompanyId(editTransaction.company_id ?? null);
         setActiveTab(editTransaction.type);
 
-        const normalizePaymentMethod = (pm: string | null | undefined) => {
-          if (!pm) return "";
+        const normalizePaymentMethod = (pm: string | null | undefined, hasCard?: boolean) => {
+          if (!pm) return hasCard ? "Cartão de Crédito" : "";
           const found = PAYMENT_METHODS.find((m) => m.toLowerCase() === pm.toLowerCase());
           return found || pm;
         };
@@ -491,7 +491,7 @@ export function TransactionFormModal({
           category: editTransaction.category,
           subcategory: editTransaction.subcategory || "",
           subcategory2: editTransaction.subcategory2 || "",
-          payment_method: normalizePaymentMethod(editTransaction.payment_method),
+          payment_method: normalizePaymentMethod(editTransaction.payment_method, !!editTransaction.credit_card_id),
           bank_account_id: editTransaction.bank_account_id || "",
           credit_card_id: editTransaction.credit_card_id || "",
           wallet_id: editTransaction.wallet_id || "",

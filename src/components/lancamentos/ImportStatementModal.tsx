@@ -2174,6 +2174,7 @@ export function ImportStatementModal({
         bank_account_id: accType === "bank" ? accId : null,
         wallet_id: accType === "wallet" ? accId : null,
         credit_card_id: cardId,
+        payment_method: importType === "cartao" && cardId ? "Cartão de Crédito" : null,
         external_id: `import_${cardId || 'nocrd'}_${billingDate}_${r.date}_${r.amount}_${r.description.replace(/\s+/g, ' ').trim().slice(0, 50)}_${crypto.randomUUID()}`,
         series_id: r.series_id || null,
         installment_number: r.installment_number || null,

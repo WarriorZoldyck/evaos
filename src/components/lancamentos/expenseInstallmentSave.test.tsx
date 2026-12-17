@@ -46,4 +46,47 @@ describe("complete expense installment submission", () => {
     expect(rows[0].payment_date).not.toBe(rows[1].payment_date);
     expect(rows[0].competence_date).toBe(rows[1].competence_date);
   });
+
+  it("preserves credit_card_id when editing a card transaction whose payment_method is null", async () => {
+    const onUpdate = vi.fn().mockResolvedValue(true);
+    render(
+      <TransactionFormModal
+        open
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        onUpdate={onUpdate}
+        bankAccounts={[{ id: "bank-1", name: "Santander", type: "corrente" }]}
+        wallets={[]}
+        suppliers={[]}
+        clients={[]}
+        categories={[]}
+        cardTerminals={[]}
+        creditCards={[{ id: "card-7014", name: "VISA SANTANDER 7014", closing_day: 5, due_day: 15 } as CreditCard]}
+        editTransaction={{
+          id: "tx-card-1",
+          description: "APPLE COM/BILL",
+          amount: 51.9,
+          type: "despesa",
+          category: "compras",
+          subcategory: null,
+          subcategory2: null,
+          payment_date: "2026-09-15",
+          competence_date: "2026-09-10",
+          status: "Pago",
+          payment_method: null,
+          bank_account_id: "bank-1",
+          credit_card_id: "card-7014",
+          wallet_id: null,
+          card_terminal_id: null,
+        } as any}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Salvar Alterações" }));
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    expect(onUpdate.mock.calls[0][1]).toMatchObject({
+      credit_card_id: "card-7014",
+      payment_method: "Cartão de Crédito",
+    });
+  });
 });
