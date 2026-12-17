@@ -175,6 +175,28 @@ export function InstallmentPreviewTable({
   const hasInterest = interestRate > 0;
   const n = installmentsCount;
 
+  // Quando há apenas 1 modalidade selecionada (ex.: Boleto), mantém o config dela
+  // alinhado com o valor total e número de parcelas do formulário principal.
+  useEffect(() => {
+    if (selectedModalities.length !== 1) return;
+    const m = selectedModalities[0];
+    setModalitiesConfig((prev) => {
+      const cur = prev[m];
+      if (cur && cur.amount === totalAmount && cur.installments === n) return prev;
+      return {
+        ...prev,
+        [m]: {
+          method: m,
+          amount: totalAmount,
+          installments: Math.max(1, n || 2),
+          account: cur?.account ?? defaultAccount ?? "",
+          firstDate: cur?.firstDate,
+          intervalDays: cur?.intervalDays,
+        },
+      };
+    });
+  }, [selectedModalities, totalAmount, n, defaultAccount]);
+
   // Cálculo das parcelas
   const installments = useMemo(() => {
     const result: { number: number; date: Date; amount: number }[] = [];
@@ -197,8 +219,11 @@ export function InstallmentPreviewTable({
         result.push({ number: idx + 1, date, amount: pmt });
       }
     } else {
-      const defaultPmt = Math.round((totalAmount / n) * 100) / 100;
-      const editedIndices = Object.keys(customAmounts).map(Number);
+      const defaultPmt = Math.floor((totalAmount * 100) / n) / 100;
+      const lastPmt = Math.round((totalAmount - defaultPmt * (n - 1)) * 100) / 100;
+      const editedIndices = Object.keys(customAmounts)
+        .map(Number)
+        .filter((idx) => idx >= 1 && idx <= n);
       const hasEdits = editedIndices.length > 0;
 
       if (hasEdits && distribute) {
@@ -225,7 +250,8 @@ export function InstallmentPreviewTable({
               : addMonths(paymentDate, idx);
           const date = customDates[idx + 1] ?? defaultDate;
           const instNum = idx + 1;
-          const amount = customAmounts[instNum] !== undefined ? customAmounts[instNum] : defaultPmt;
+          const fallbackAmt = idx === n - 1 ? lastPmt : defaultPmt;
+          const amount = customAmounts[instNum] !== undefined ? customAmounts[instNum] : fallbackAmt;
           result.push({ number: instNum, date, amount });
         }
       }
@@ -376,6 +402,7 @@ export function InstallmentPreviewTable({
 
   // Alterna uma modalidade nos chips superiores
   const handleToggleModality = (methodName: string) => {
+    const wasMulti = selectedModalities.length > 1;
     let nextMethods: string[];
     if (selectedModalities.includes(methodName)) {
       nextMethods = selectedModalities.filter((m) => m !== methodName);
@@ -387,7 +414,24 @@ export function InstallmentPreviewTable({
 
     // Inicializa configuração da nova modalidade se necessário
     const nextConfig = { ...modalitiesConfig };
-    if (!nextConfig[methodName]) {
+    if (nextMethods.length === 1) {
+      const onlyMethod = nextMethods[0];
+      const existing = nextConfig[onlyMethod];
+      nextConfig[onlyMethod] = {
+        method: onlyMethod,
+        amount: totalAmount,
+        installments: Math.max(1, n || 2),
+        account: existing?.account ?? defaultAccount ?? "",
+        firstDate: existing?.firstDate,
+        intervalDays: existing?.intervalDays,
+      };
+      // Ao sair de multi-modalidade para modalidade única (ex: só Boleto),
+      // limpa customizações geradas pela divisão anterior para preservar valor e nº de parcelas originais.
+      if (wasMulti) {
+        onCustomAmountsChange({});
+        if (onCustomDatesChange) onCustomDatesChange({});
+      }
+    } else if (!nextConfig[methodName]) {
       // Divide valor restante igualmente
       const currentSum = Object.entries(nextConfig)
         .filter(([k]) => nextMethods.includes(k) && k !== methodName)
@@ -397,7 +441,7 @@ export function InstallmentPreviewTable({
       nextConfig[methodName] = {
         method: methodName,
         amount: remaining,
-        installments: methodName === "PIX" || methodName === "Dinheiro" ? 1 : 2,
+        installments: methodName === "PIX" || methodName === "Dinheiro" ? 1 : Math.max(2, n || 2),
         account: defaultAccount || "",
       };
     }

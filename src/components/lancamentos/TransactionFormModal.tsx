@@ -871,8 +871,10 @@ export function TransactionFormModal({
           if (customInstallmentAmounts[instNum] !== undefined) {
             amount = Math.max(0, customInstallmentAmounts[instNum]);
           } else {
-            // Redistribute: calculate remaining for non-edited
-            const editedIndices = Object.keys(customInstallmentAmounts).map(Number);
+            // Redistribute: calculate remaining for non-edited (ignoring stale keys > count)
+            const editedIndices = Object.keys(customInstallmentAmounts)
+              .map(Number)
+              .filter((k) => k >= 1 && k <= count);
             const customSum = editedIndices.reduce((s, k) => s + Math.max(0, customInstallmentAmounts[k] || 0), 0);
             const remaining = Math.max(0, total - customSum);
             const nonEditedCount = count - editedIndices.length;

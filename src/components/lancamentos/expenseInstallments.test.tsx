@@ -81,3 +81,56 @@ describe("expense and receipt payment boundaries", () => {
     expect(validateInstallmentSplits(1000, [{ method: "Cartão de Crédito", account: "terminal:cielo", amount: 1000 }], "receita")).toBeNull();
   });
 });
+
+describe("boleto installment count and amounts", () => {
+  it("keeps the user's installment count and equal amounts when selecting Boleto", async () => {
+    const onCountChange = vi.fn();
+    const onPayments = vi.fn();
+    render(
+      <InstallmentPreviewTable
+        transactionType="despesa"
+        totalAmount={1000}
+        installmentsCount={3}
+        paymentDate={new Date(2026, 11, 17)}
+        intervalType="monthly"
+        interestRate={0}
+        customAmounts={{}}
+        onCustomAmountsChange={() => {}}
+        onInstallmentsCountChange={onCountChange}
+        onCustomPaymentsChange={onPayments}
+        bankAccounts={[{ id: "bank-1", name: "Santander" }]}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Boleto/ }));
+    await waitFor(() => expect(onPayments).toHaveBeenCalled());
+
+    expect(onCountChange).not.toHaveBeenCalled();
+    const lastPayments = onPayments.mock.calls.at(-1)?.[0] as Record<number, InstallmentSplitPart[]>;
+    expect(Object.keys(lastPayments)).toHaveLength(3);
+    expect(Object.values(lastPayments).map((p) => p[0].amount)).toEqual([333.33, 333.33, 333.34]);
+  });
+
+  it("clears multi-modality amounts when returning to Boleto alone", async () => {
+    const onAmounts = vi.fn();
+    render(
+      <InstallmentPreviewTable
+        transactionType="despesa"
+        totalAmount={1000}
+        installmentsCount={4}
+        paymentDate={new Date(2026, 11, 17)}
+        intervalType="monthly"
+        interestRate={0}
+        customAmounts={{}}
+        onCustomAmountsChange={onAmounts}
+        bankAccounts={[{ id: "bank-1", name: "Santander" }]}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Boleto/ }));
+    fireEvent.click(screen.getByRole("button", { name: /PIX/ }));
+    fireEvent.click(screen.getByRole("button", { name: /PIX/ }));
+
+    expect(onAmounts.mock.calls.at(-1)?.[0]).toEqual({});
+  });
+});

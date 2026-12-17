@@ -192,10 +192,17 @@ export function CreditCardBillPaymentModal({
     }
 
     const pickInitialMonth = async () => {
+      const { data: childrenData } = await supabase
+        .from("credit_cards")
+        .select("id")
+        .eq("parent_card_id", creditCard.id);
+      if (cancelled) return;
+      const familyIds = [creditCard.id, ...(childrenData?.map((c) => c.id) || [])];
+
       const { data } = await supabase
         .from("transactions")
         .select("payment_date")
-        .eq("credit_card_id", creditCard.id)
+        .in("credit_card_id", familyIds)
         .eq("status", "Pendente")
         .order("payment_date", { ascending: true })
         .limit(1);
@@ -363,7 +370,9 @@ export function CreditCardBillPaymentModal({
       const isPartial = paymentType === "partial";
 
       // 1. Mark all bill transactions as paid.
-      // Em pagamento parcial, NÃO vinculamos bank_account_id nos itens da fatura
+      // Nunca sobrescrevemos `payment_date` dos itens do cartão com a data de hoje/pagamento
+      // se isso puder tirar os itens da fatura do mês original (causando perda/mistura entre meses).
+      // Em pagamento parcial, também não vinculamos bank_account_id nos itens da fatura
       // (para o extrato não somar o total cheio da fatura além do valor realmente pago);
       // em vez disso, registramos uma única saída bancária com o valor pago (paymentValue).
       if (pendingIds.length > 0) {
@@ -371,7 +380,6 @@ export function CreditCardBillPaymentModal({
           .from("transactions")
           .update({
             status: "Pago" as const,
-            payment_date: paymentDate,
             bank_account_id: isPartial ? null : (accountId || null),
             liquidation_notes: notes || null,
           })

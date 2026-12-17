@@ -219,8 +219,9 @@ export function useTransactions() {
     const selectedCardId = filters.accountId.startsWith("card:")
       ? filters.accountId.split(":").slice(1).join(":")
       : "";
+    const cardSource = allAccounts.creditCards.length > 0 ? allAccounts.creditCards : creditCards;
     const selectedCardChildren = selectedCardId
-      ? creditCards.filter((card) => card.parent_card_id === selectedCardId)
+      ? cardSource.filter((card) => card.parent_card_id === selectedCardId)
       : [];
     const isGroupedParentCardFilter = selectedCardChildren.length > 0;
 
@@ -302,7 +303,7 @@ export function useTransactions() {
       } else if (accType === "wallet") {
         query = query.eq("wallet_id", accId);
       } else if (accType === "card") {
-        const children = creditCards.filter((c) => c.parent_card_id === accId);
+        const children = cardSource.filter((c) => c.parent_card_id === accId);
         if (children.length > 0) {
           query = query.in("credit_card_id", [accId, ...children.map((c) => c.id)]);
         } else {
@@ -384,7 +385,7 @@ export function useTransactions() {
       setTotalCount(count || 0);
     }
     setLoading(false);
-  }, [user, effectiveUserId, companyFilter, filters, page, toast, allCategories, creditCards]);
+  }, [user, effectiveUserId, companyFilter, filters, page, toast, allCategories, creditCards, allAccounts.creditCards]);
 
   useEffect(() => {
     fetchTransactions();
