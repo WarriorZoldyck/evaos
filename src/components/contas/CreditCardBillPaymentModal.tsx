@@ -31,6 +31,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useClosedCycles, findClosedCycleForTransaction } from "@/hooks/useClosedCycles";
+import { buildBillItemsPaymentPatch, resolveStandaloneRemainderAccount } from "@/lib/billPayment";
 import {
   Loader2,
   CreditCard,
@@ -378,11 +379,7 @@ export function CreditCardBillPaymentModal({
       if (pendingIds.length > 0) {
         const { error } = await supabase
           .from("transactions")
-          .update({
-            status: "Pago" as const,
-            bank_account_id: isPartial ? null : (accountId || null),
-            liquidation_notes: notes || null,
-          })
+          .update(buildBillItemsPaymentPatch({ isPartial, accountId, notes }))
           .in("id", pendingIds);
 
         if (error) throw error;
@@ -460,6 +457,7 @@ export function CreditCardBillPaymentModal({
             status: "Pendente" as const,
             category: "Cartão de Crédito",
             credit_card_id: null,
+            bank_account_id: resolveStandaloneRemainderAccount(accountId, creditCard.bank_account_id),
             notes: `Valor não pago da fatura de ${format(referenceDate, "MMMM/yyyy", { locale: ptBR })}`,
           });
         } else if (partialAction === "discount") {

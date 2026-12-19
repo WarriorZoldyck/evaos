@@ -812,8 +812,13 @@ export function TransactionFormModal({
         const i = interestRate / 100;
         installmentAmount = Math.round(total * (i * Math.pow(1 + i, count)) / (Math.pow(1 + i, count) - 1) * 100) / 100;
       } else {
-        installmentAmount = Math.round((total / count) * 100) / 100;
+        // Mesma regra da prévia: parcelas iguais (arredondadas para baixo) e o
+        // resíduo de centavos na última — a soma sempre fecha com o total.
+        installmentAmount = Math.floor((total * 100) / count) / 100;
       }
+      const lastInstallmentAmount = interestRate > 0
+        ? installmentAmount
+        : Math.round((total - installmentAmount * (count - 1)) * 100) / 100;
 
       const hasCustomAmounts = Object.keys(customInstallmentAmounts).length > 0;
       const instIntervalType = data.installment_interval_type || "monthly";
@@ -866,7 +871,7 @@ export function TransactionFormModal({
 
         const instNum = idx + 1;
 
-        let amount = installmentAmount;
+        let amount = idx === count - 1 ? lastInstallmentAmount : installmentAmount;
         if (hasCustomAmounts && interestRate === 0) {
           if (customInstallmentAmounts[instNum] !== undefined) {
             amount = Math.max(0, customInstallmentAmounts[instNum]);

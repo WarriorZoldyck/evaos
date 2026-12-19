@@ -619,6 +619,7 @@ export default function AnalisesEva() {
     setHighlightedId(item.id);
     setTimeout(() => {
       const targetId = item.series_id ? `pending-series-${item.series_id}` : `pending-card-${item.id}`;
+      if (typeof document === "undefined") return;
       document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 150);
     setTimeout(() => setHighlightedId((current) => (current === item.id ? null : current)), 4000);

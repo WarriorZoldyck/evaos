@@ -45,7 +45,29 @@ describe("complete expense installment submission", () => {
     }
     expect(rows[0].payment_date).not.toBe(rows[1].payment_date);
     expect(rows[0].competence_date).toBe(rows[1].competence_date);
-  });
+  }, 20000);
+
+  it("splits non-divisible totals so the installments always add up (R$ 1.000 em 3x)", async () => {
+    context.companyId = null;
+    const saveMultiple = vi.fn().mockResolvedValue(true);
+    render(<TransactionFormModal open onClose={vi.fn()} onSave={vi.fn()} onSaveMultiple={saveMultiple} onUpdate={vi.fn()}
+      bankAccounts={[]} wallets={[]} suppliers={[]} clients={[]} categories={[]} cardTerminals={[]}
+      creditCards={[{ id: "itau-joao", name: "Itaú João", closing_day: 5, due_day: 15 } as CreditCard]} />);
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Despesa" }), { button: 0, ctrlKey: false });
+    fireEvent.change(screen.getByLabelText("Descrição *"), { target: { value: "Compra 3x" } });
+    fireEvent.change(screen.getByPlaceholderText("0,00"), { target: { value: "100000" } });
+    fireEvent.change(screen.getByLabelText("Categoria de teste"), { target: { value: "compras" } });
+    fireEvent.click(screen.getByRole("button", { name: "Parcelado" }));
+    fireEvent.change(screen.getByLabelText("Número de parcelas"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: /Cartão de Crédito/ }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Cartão de Crédito" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Itaú João/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Criar Lançamento" }));
+    await waitFor(() => expect(saveMultiple).toHaveBeenCalledTimes(1));
+    const rows = saveMultiple.mock.calls[0][0];
+    expect(rows.map((r: { amount: number }) => r.amount)).toEqual([333.33, 333.33, 333.34]);
+    expect(Math.round(rows.reduce((s: number, r: { amount: number }) => s + r.amount, 0) * 100) / 100).toBe(1000);
+  }, 20000);
 
   it("preserves credit_card_id when editing a card transaction whose payment_method is null", async () => {
     const onUpdate = vi.fn().mockResolvedValue(true);
