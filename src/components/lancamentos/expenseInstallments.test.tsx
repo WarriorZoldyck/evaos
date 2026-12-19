@@ -133,4 +133,58 @@ describe("boleto installment count and amounts", () => {
 
     expect(onAmounts.mock.calls.at(-1)?.[0]).toEqual({});
   });
+
+  it("allows editing installment amounts and dates when only Boleto is selected", async () => {
+    function ControlledBoletoPreview() {
+      const [amounts, setAmounts] = useState<Record<number, number>>({});
+      const [dates, setDates] = useState<Record<number, Date>>({});
+      const [payments, setPayments] = useState<Record<number, InstallmentSplitPart[]>>({});
+      return (
+        <div>
+          <InstallmentPreviewTable
+            transactionType="receita"
+            totalAmount={3000}
+            installmentsCount={4}
+            paymentDate={new Date(2026, 11, 19)}
+            intervalType="monthly"
+            interestRate={0}
+            customAmounts={amounts}
+            onCustomAmountsChange={setAmounts}
+            customDates={dates}
+            onCustomDatesChange={setDates}
+            customPayments={payments}
+            onCustomPaymentsChange={setPayments}
+            bankAccounts={[{ id: "bb", name: "Banco do Brasil" }]}
+          />
+          <output data-testid="amounts-json">{JSON.stringify(amounts)}</output>
+          <output data-testid="payments-json">{JSON.stringify(payments)}</output>
+        </div>
+      );
+    }
+
+    render(<ControlledBoletoPreview />);
+    fireEvent.click(screen.getByRole("button", { name: /Boleto/ }));
+
+    // Os campos de data e valor de cada parcela aparecem mesmo com somente Boleto
+    const firstAmountInput = screen.getByLabelText("Valor da parcela 1") as HTMLInputElement;
+    expect(firstAmountInput.value).toBe("750");
+    expect(screen.getByLabelText("Data da parcela 1")).toHaveTextContent("19/12/2026");
+
+    // Altera valor da parcela 1 para 600 -> redistribui 2400 nas 3 seguintes (800 cada)
+    fireEvent.change(firstAmountInput, { target: { value: "600" } });
+    await waitFor(() => {
+      const parsed = JSON.parse(screen.getByTestId("amounts-json").textContent || "{}");
+      expect(parsed).toEqual({ 1: 600, 2: 800, 3: 800, 4: 800 });
+    });
+
+    // Trocar a conta bancária depois não apaga os valores editados
+    fireEvent.click(screen.getByRole("combobox", { name: "Conta de Boleto" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Banco do Brasil/ }));
+
+    await waitFor(() => {
+      const parsedPayments = JSON.parse(screen.getByTestId("payments-json").textContent || "{}");
+      expect(parsedPayments[1][0]).toMatchObject({ method: "Boleto", account: "bank:bb", amount: 600 });
+      expect(parsedPayments[2][0]).toMatchObject({ method: "Boleto", account: "bank:bb", amount: 800 });
+    });
+  });
 });

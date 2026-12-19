@@ -463,14 +463,39 @@ export function InstallmentPreviewTable({
     methodName: string,
     patch: Partial<ModalitySetting>
   ) => {
+    const currentCfg = modalitiesConfig[methodName] || {
+      method: methodName,
+      amount: totalAmount,
+      installments: Math.max(1, n || 2),
+      account: defaultAccount || "",
+    };
     const nextConfig = {
       ...modalitiesConfig,
       [methodName]: {
-        ...modalitiesConfig[methodName],
+        ...currentCfg,
         ...patch,
       },
     };
     setModalitiesConfig(nextConfig);
+
+    if (selectedModalities.length === 1) {
+      // Em modalidade única, trocar apenas a conta não deve sobrescrever datas/valores já editados.
+      if (patch.firstDate && onCustomDatesChange) {
+        const nextDates: Record<number, Date> = {};
+        const intDays = nextConfig[methodName].intervalDays;
+        for (let idx = 0; idx < n; idx++) {
+          nextDates[idx + 1] =
+            intDays && intDays > 0
+              ? addDays(patch.firstDate, idx * intDays)
+              : intervalType === "custom_days" && customDays
+              ? addDays(patch.firstDate, idx * customDays)
+              : addMonths(patch.firstDate, idx);
+        }
+        onCustomDatesChange(nextDates);
+      }
+      return;
+    }
+
     applyModalitiesToInstallments(selectedModalities, nextConfig);
   };
 
@@ -569,19 +594,32 @@ export function InstallmentPreviewTable({
     return r;
   }, [selectedModalities, modalitiesConfig]);
 
-  // Edita o valor de uma parcela dentro da modalidade e redistribui nas seguintes
+  // Edita o valor de uma parcela dentro da modalidade (1 ou múltiplas) e redistribui nas seguintes
   const handleModalityInstAmount = (mName: string, instNum: number, raw: string) => {
     const val = Math.max(0, parseFloat(raw) || 0);
-    const range = modalityRanges[mName] || [];
-    const cfg = modalitiesConfig[mName];
-    if (!cfg) return;
+    const singleMode = selectedModalities.length <= 1;
+    const range = singleMode
+      ? Array.from({ length: n }, (_, k) => k + 1)
+      : (modalityRanges[mName] || []);
+    const targetTotal = singleMode ? totalAmount : (modalitiesConfig[mName]?.amount ?? totalAmount);
     const pos = range.indexOf(instNum);
-    const nextAmounts = { ...customAmounts, [instNum]: val };
+    if (pos === -1) return;
+
+    const nextAmounts: Record<number, number> = { ...customAmounts };
+    // Garante que parcelas anteriores mantenham o valor atualmente exibido
+    for (let idx = 0; idx < pos; idx++) {
+      const k = range[idx];
+      if (nextAmounts[k] === undefined) {
+        nextAmounts[k] = installments.find((x) => x.number === k)?.amount ?? 0;
+      }
+    }
+    nextAmounts[instNum] = val;
+
     const later = range.slice(pos + 1);
     if (distribute && later.length > 0) {
-      const used = range.slice(0, pos + 1).reduce((s2, k) => s2 + (k === instNum ? val : (customAmounts[k] ?? 0)), 0);
-      const rest = Math.max(0, cfg.amount - used);
-      const each = Math.round((rest / later.length) * 100) / 100;
+      const used = range.slice(0, pos + 1).reduce((s2, k) => s2 + (nextAmounts[k] ?? 0), 0);
+      const rest = Math.max(0, Math.round((targetTotal - used) * 100) / 100);
+      const each = Math.floor((rest * 100) / later.length) / 100;
       later.forEach((k, j) => {
         nextAmounts[k] = j === later.length - 1 ? Math.round((rest - each * (later.length - 1)) * 100) / 100 : each;
       });
@@ -839,11 +877,98 @@ export function InstallmentPreviewTable({
           })}
         </div>
 
-        {selectedModalities.length === 1 && showInstallmentRows && (!isCardMethod(selectedModalities[0]) || (!isReceipt && !paymentFields)) && (
-          <div className="pt-2 border-t border-border/60 max-w-sm">
-            {renderAccountSelect(selectedModalities[0], modalitiesConfig[selectedModalities[0]] || { method: selectedModalities[0], amount: totalAmount, installments: n, account: "" })}
-          </div>
-        )}
+        {selectedModalities.length === 1 && showInstallmentRows && (() => {
+          const singleMethod = selectedModalities[0];
+          const singleCfg = modalitiesConfig[singleMethod] || {
+            method: singleMethod,
+            amount: totalAmount,
+            installments: n,
+            account: defaultAccount || "",
+          };
+          const showAccountHere = !isCardMethod(singleMethod) || (!isReceipt && !paymentFields);
+          return (
+            <div className="pt-2 border-t border-border/60">
+              <div className="rounded-md border border-border bg-background p-2.5 space-y-2 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    {AVAILABLE_PAYMENT_MODALITIES.find((x) => x.id === singleMethod)?.icon} {singleMethod}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    Edite datas e valores das parcelas abaixo
+                  </span>
+                </div>
+
+                <div className={cn("grid gap-2", showAccountHere ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 max-w-xs")}>
+                  {showAccountHere && renderAccountSelect(singleMethod, singleCfg)}
+                  <div className="space-y-1 pt-1">
+                    <Label className="text-[10px] text-muted-foreground uppercase tracking-wider">
+                      1º vencimento
+                    </Label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button type="button" variant="outline" className="h-7 w-full justify-start px-2 text-xs font-normal">
+                          <CalendarIcon className="mr-1.5 h-3 w-3 opacity-60" />
+                          {format(singleCfg.firstDate ?? installments[0]?.date ?? paymentDate, "dd/MM/yyyy", { locale: ptBR })}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={singleCfg.firstDate ?? installments[0]?.date ?? paymentDate}
+                          onSelect={(d) => d && handleUpdateModalityConfig(singleMethod, { firstDate: d })}
+                          locale={ptBR}
+                          className="p-3 pointer-events-auto"
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                </div>
+
+                {installments.length > 0 && (
+                  <div className="space-y-1 pt-1.5 border-t border-border/50 max-h-[240px] overflow-y-auto pr-1">
+                    {installments.map((inst, j) => (
+                      <div key={inst.number} className="flex items-center gap-1.5">
+                        <span className="text-[10px] text-muted-foreground w-10 shrink-0">
+                          {j + 1}/{installments.length}
+                        </span>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="h-6 px-2 text-[11px] font-normal"
+                              aria-label={`Data da parcela ${inst.number}`}
+                            >
+                              {format(inst.date, "dd/MM/yyyy", { locale: ptBR })}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar
+                              mode="single"
+                              selected={inst.date}
+                              onSelect={(d) => handleDateChange(inst.number, d)}
+                              locale={ptBR}
+                              className="p-3 pointer-events-auto"
+                            />
+                          </PopoverContent>
+                        </Popover>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          aria-label={`Valor da parcela ${inst.number}`}
+                          className="h-6 flex-1 text-[11px] text-right"
+                          value={inst.amount}
+                          onChange={(e) => handleModalityInstAmount(singleMethod, inst.number, e.target.value)}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Detalhamento quando houver 2+ modalidades selecionadas */}
         {selectedModalities.length > 1 && (
@@ -982,7 +1107,7 @@ export function InstallmentPreviewTable({
                           </div>
                         </div>
                         {(modalityRanges[mName]?.length ?? 0) > 0 && (
-                          <div className="space-y-1 pt-1.5 border-t border-border/50">
+                          <div className="space-y-1 pt-1.5 border-t border-border/50 max-h-[240px] overflow-y-auto pr-1">
                             {modalityRanges[mName].map((k, j) => {
                               const inst = installments.find((x) => x.number === k);
                               if (!inst) return null;
