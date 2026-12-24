@@ -187,4 +187,60 @@ describe("boleto installment count and amounts", () => {
       expect(parsedPayments[2][0]).toMatchObject({ method: "Boleto", account: "bank:bb", amount: 800 });
     });
   });
+
+  it("automatically passes the remaining balance between payment modalities (PIX + Dinheiro + Boleto)", async () => {
+    function MultiModalityPreview() {
+      const [amounts, setAmounts] = useState<Record<number, number>>({});
+      const [payments, setPayments] = useState<Record<number, InstallmentSplitPart[]>>({});
+      return (
+        <div>
+          <InstallmentPreviewTable
+            transactionType="receita"
+            totalAmount={3000}
+            installmentsCount={2}
+            paymentDate={new Date(2026, 11, 19)}
+            intervalType="monthly"
+            interestRate={0}
+            customAmounts={amounts}
+            onCustomAmountsChange={setAmounts}
+            customPayments={payments}
+            onCustomPaymentsChange={setPayments}
+            bankAccounts={[{ id: "bb", name: "Banco do Brasil" }]}
+            wallets={[{ id: "w1", name: "Caixa" }]}
+          />
+          <output data-testid="multi-payments-json">{JSON.stringify(payments)}</output>
+        </div>
+      );
+    }
+
+    render(<MultiModalityPreview />);
+
+    // Seleciona PIX + Boleto (total = 3000)
+    fireEvent.click(screen.getByRole("button", { name: /PIX/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Boleto/ }));
+
+    const pixInput = screen.getByLabelText("Valor da modalidade PIX") as HTMLInputElement;
+    const boletoInput = screen.getByLabelText("Valor da modalidade Boleto") as HTMLInputElement;
+
+    // Edita PIX para 500 -> Boleto recebe automaticamente os 2500 restantes (2x de 1250)
+    fireEvent.change(pixInput, { target: { value: "500" } });
+    await waitFor(() => {
+      expect(boletoInput.value).toBe("2500");
+    });
+
+    // Adiciona Dinheiro e digita 700 -> PIX continua 500 e Boleto ajusta automaticamente para 1800 (2x de 900)
+    fireEvent.click(screen.getByRole("button", { name: /Dinheiro/ }));
+    const dinheiroInput = screen.getByLabelText("Valor da modalidade Dinheiro") as HTMLInputElement;
+    fireEvent.change(dinheiroInput, { target: { value: "700" } });
+
+    await waitFor(() => {
+      expect(pixInput.value).toBe("500");
+      expect(boletoInput.value).toBe("1800");
+      const parsed = JSON.parse(screen.getByTestId("multi-payments-json").textContent || "{}");
+      const allParts = Object.values(parsed).flat() as InstallmentSplitPart[];
+      expect(allParts.filter((p) => p.method === "PIX").map((p) => p.amount)).toEqual([500]);
+      expect(allParts.filter((p) => p.method === "Dinheiro").map((p) => p.amount)).toEqual([700]);
+      expect(allParts.filter((p) => p.method === "Boleto").map((p) => p.amount)).toEqual([900, 900]);
+    });
+  });
 });

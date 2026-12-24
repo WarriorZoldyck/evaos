@@ -231,3 +231,129 @@ export function resolveDefaultInstallmentStatus(params: {
   if (params.installmentDateISO !== params.todayISO) return "Pendente";
   return params.instNumber === 1 ? (params.mainStatus || "Pendente") : "Pendente";
 }
+
+/**
+ * Redistribui automaticamente o saldo restante entre as modalidades selecionadas
+ * quando o usuário edita o valor de uma modalidade (ou remove uma modalidade).
+ *
+ * `manuallyEdited` guarda a ordem cronológica (mais antiga -> mais recente) das
+ * modalidades cujo valor foi digitado manualmente, preservando o que o usuário
+ * acabou de definir e jogando o restante nas modalidades ainda não editadas
+ * (ou na menos recentemente editada quando todas já foram tocadas).
+ */
+export function redistributeModalityAmounts(params: {
+  totalAmount: number;
+  selectedModalities: string[];
+  currentAmounts: Record<string, number>;
+  editedMethod?: string;
+  newAmount?: number;
+  manuallyEdited?: string[];
+}): Record<string, number> {
+  const {
+    totalAmount,
+    selectedModalities,
+    currentAmounts,
+    editedMethod,
+    newAmount,
+    manuallyEdited = [],
+  } = params;
+
+  const out: Record<string, number> = {};
+  for (const m of selectedModalities) {
+    out[m] = Math.max(0, Math.round((currentAmounts[m] || 0) * 100) / 100);
+  }
+  if (selectedModalities.length <= 1) {
+    if (selectedModalities.length === 1) {
+      out[selectedModalities[0]] = Math.max(0, Math.round(totalAmount * 100) / 100);
+    }
+    return out;
+  }
+
+  const totalCents = Math.max(0, toCents(totalAmount));
+
+  if (editedMethod && selectedModalities.includes(editedMethod)) {
+    const editedCents = Math.max(0, toCents(newAmount ?? 0));
+    out[editedMethod] = editedCents / 100;
+
+    const others = selectedModalities.filter((m) => m !== editedMethod);
+    const remainingCents = Math.max(0, totalCents - editedCents);
+
+    if (remainingCents === 0) {
+      for (const m of others) out[m] = 0;
+      return out;
+    }
+
+    if (others.length === 1) {
+      out[others[0]] = remainingCents / 100;
+      return out;
+    }
+
+    const editedSet = new Set(manuallyEdited.filter((m) => m !== editedMethod));
+    const fixed = others.filter((m) => editedSet.has(m));
+    const unfixed = others.filter((m) => !editedSet.has(m));
+    const fixedCents = fixed.reduce((s, m) => s + toCents(out[m]), 0);
+
+    if (unfixed.length > 0 && fixedCents <= remainingCents) {
+      const freeCents = remainingCents - fixedCents;
+      const eachCents = Math.floor(freeCents / unfixed.length);
+      unfixed.forEach((m, idx) => {
+        const cents = idx === unfixed.length - 1 ? freeCents - eachCents * (unfixed.length - 1) : eachCents;
+        out[m] = cents / 100;
+      });
+      return out;
+    }
+
+    // Todas já foram editadas (ou as fixas excedem o restante):
+    // preserva primeiro as editadas mais recentemente e ajusta a menos recente.
+    const priorityOrder = [...others].sort((a, b) => {
+      const ia = manuallyEdited.lastIndexOf(a);
+      const ib = manuallyEdited.lastIndexOf(b);
+      return ib - ia; // mais recente primeiro; última absorve a diferença
+    });
+
+    let budget = remainingCents;
+    priorityOrder.forEach((m, idx) => {
+      if (idx === priorityOrder.length - 1) {
+        out[m] = budget / 100;
+      } else {
+        const keep = Math.min(toCents(out[m]), budget);
+        out[m] = keep / 100;
+        budget -= keep;
+      }
+    });
+    return out;
+  }
+
+  // Sem editedMethod explícito (ex.: remoção de modalidade ou alteração do total bruto):
+  const editedSet = new Set(manuallyEdited.filter((m) => selectedModalities.includes(m)));
+  const fixed = selectedModalities.filter((m) => editedSet.has(m));
+  const unfixed = selectedModalities.filter((m) => !editedSet.has(m));
+  const fixedCents = fixed.reduce((s, m) => s + toCents(out[m]), 0);
+
+  if (unfixed.length > 0 && fixedCents <= totalCents) {
+    const freeCents = totalCents - fixedCents;
+    const eachCents = Math.floor(freeCents / unfixed.length);
+    unfixed.forEach((m, idx) => {
+      const cents = idx === unfixed.length - 1 ? freeCents - eachCents * (unfixed.length - 1) : eachCents;
+      out[m] = cents / 100;
+    });
+    return out;
+  }
+
+  const priorityOrder = [...selectedModalities].sort((a, b) => {
+    const ia = manuallyEdited.lastIndexOf(a);
+    const ib = manuallyEdited.lastIndexOf(b);
+    return ib - ia;
+  });
+  let budget = totalCents;
+  priorityOrder.forEach((m, idx) => {
+    if (idx === priorityOrder.length - 1) {
+      out[m] = budget / 100;
+    } else {
+      const keep = Math.min(toCents(out[m]), budget);
+      out[m] = keep / 100;
+      budget -= keep;
+    }
+  });
+  return out;
+}

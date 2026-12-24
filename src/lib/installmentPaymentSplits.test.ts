@@ -69,7 +69,7 @@ describe("parcela com várias formas de pagamento", () => {
   });
 });
 
-import { computeTerminalBatchReceivables, resolveDefaultInstallmentStatus, terminalReceivable as _tr, validateInstallmentSplits as _vs } from "./installmentPaymentSplits";
+import { computeTerminalBatchReceivables, redistributeModalityAmounts, resolveDefaultInstallmentStatus, terminalReceivable as _tr, validateInstallmentSplits as _vs } from "./installmentPaymentSplits";
 describe("cartão combinado com maquininha", () => {
   const term = { debit_rate: 1.5, credit_rate: 3.19, settlement_days_debit: 1, settlement_days_credit: 30, rates_info: JSON.stringify([{ installments: 3, rate: 5 }]) };
   const termAntecipado = { debit_rate: 1.5, credit_rate: 3.19, settlement_days_debit: 1, settlement_days_credit: 1, rates_info: JSON.stringify([{ installments: 10, rate: 10 }]) };
@@ -152,5 +152,79 @@ describe("resolveDefaultInstallmentStatus", () => {
         mainStatus: "Pago",
       }),
     ).toBe("Pendente");
+  });
+});
+
+describe("redistributeModalityAmounts", () => {
+  it("repassa automaticamente o saldo restante na outra modalidade quando há 2 formas", () => {
+    // PIX + Boleto num total de R$ 3.000: editou PIX para 500 -> Boleto vira 2.500
+    const step1 = redistributeModalityAmounts({
+      totalAmount: 3000,
+      selectedModalities: ["PIX", "Boleto"],
+      currentAmounts: { PIX: 3000, Boleto: 0 },
+      editedMethod: "PIX",
+      newAmount: 500,
+      manuallyEdited: ["PIX"],
+    });
+    expect(step1).toEqual({ PIX: 500, Boleto: 2500 });
+
+    // Se depois editar Boleto para 2.200 -> PIX vira 800
+    const step2 = redistributeModalityAmounts({
+      totalAmount: 3000,
+      selectedModalities: ["PIX", "Boleto"],
+      currentAmounts: step1,
+      editedMethod: "Boleto",
+      newAmount: 2200,
+      manuallyEdited: ["PIX", "Boleto"],
+    });
+    expect(step2).toEqual({ PIX: 800, Boleto: 2200 });
+  });
+
+  it("preserva modalidades já editadas e joga o restante na modalidade livre quando há 3 formas", () => {
+    // Total 3.000 em PIX + Dinheiro + Boleto
+    const s1 = redistributeModalityAmounts({
+      totalAmount: 3000,
+      selectedModalities: ["PIX", "Dinheiro", "Boleto"],
+      currentAmounts: { PIX: 3000, Dinheiro: 0, Boleto: 0 },
+      editedMethod: "PIX",
+      newAmount: 500,
+      manuallyEdited: ["PIX"],
+    });
+    expect(s1).toEqual({ PIX: 500, Dinheiro: 1250, Boleto: 1250 });
+
+    // Editou Dinheiro para 700 -> PIX permanece 500 e Boleto recebe 1.800
+    const s2 = redistributeModalityAmounts({
+      totalAmount: 3000,
+      selectedModalities: ["PIX", "Dinheiro", "Boleto"],
+      currentAmounts: s1,
+      editedMethod: "Dinheiro",
+      newAmount: 700,
+      manuallyEdited: ["PIX", "Dinheiro"],
+    });
+    expect(s2).toEqual({ PIX: 500, Dinheiro: 700, Boleto: 1800 });
+
+    // Se todas as 3 já foram editadas e o usuário muda Boleto para 2.000,
+    // preserva a mais recente (Dinheiro = 700) e ajusta a mais antiga (PIX = 300)
+    const s3 = redistributeModalityAmounts({
+      totalAmount: 3000,
+      selectedModalities: ["PIX", "Dinheiro", "Boleto"],
+      currentAmounts: s2,
+      editedMethod: "Boleto",
+      newAmount: 2000,
+      manuallyEdited: ["PIX", "Dinheiro", "Boleto"],
+    });
+    expect(s3).toEqual({ PIX: 300, Dinheiro: 700, Boleto: 2000 });
+  });
+
+  it("zera as demais quando o valor digitado atinge ou supera o total", () => {
+    const res = redistributeModalityAmounts({
+      totalAmount: 1000,
+      selectedModalities: ["PIX", "Boleto"],
+      currentAmounts: { PIX: 400, Boleto: 600 },
+      editedMethod: "PIX",
+      newAmount: 1200,
+      manuallyEdited: ["PIX"],
+    });
+    expect(res).toEqual({ PIX: 1200, Boleto: 0 });
   });
 });

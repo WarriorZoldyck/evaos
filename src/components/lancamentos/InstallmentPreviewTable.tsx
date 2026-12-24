@@ -47,6 +47,7 @@ import {
   AVAILABLE_PAYMENT_MODALITIES,
   computeTerminalBatchReceivables,
   installmentSplitsRemaining,
+  redistributeModalityAmounts,
   resolveDefaultInstallmentStatus,
   validateInstallmentSplits,
   type InstallmentSplitPart,
@@ -138,6 +139,7 @@ export function InstallmentPreviewTable({
   const isReceipt = transactionType === "receita";
   const isCardMethod = (m: string) => m === "Cartão de Crédito" || m === "Cartão de Débito";
   const [distribute, setDistribute] = useState(true);
+  const [editedModalitiesOrder, setEditedModalitiesOrder] = useState<string[]>([]);
 
   // Modalidades selecionadas para o parcelado (ex: [PIX, Cartão de Crédito])
   const [selectedModalities, setSelectedModalities] = useState<string[]>(
@@ -196,6 +198,31 @@ export function InstallmentPreviewTable({
       };
     });
   }, [selectedModalities, totalAmount, n, defaultAccount]);
+
+  // Se o valor total do lançamento mudar enquanto há 2+ modalidades já distribuídas,
+  // repassa a diferença automaticamente para as modalidades não fixas.
+  useEffect(() => {
+    if (selectedModalities.length <= 1 || !distribute || editedModalitiesOrder.length === 0) return;
+    const currentSum = selectedModalities.reduce((s, m) => s + (modalitiesConfig[m]?.amount || 0), 0);
+    if (Math.abs(currentSum - totalAmount) < 0.005) return;
+
+    const currentAmounts: Record<string, number> = {};
+    for (const m of selectedModalities) currentAmounts[m] = modalitiesConfig[m]?.amount || 0;
+    const redistributed = redistributeModalityAmounts({
+      totalAmount,
+      selectedModalities,
+      currentAmounts,
+      manuallyEdited: editedModalitiesOrder,
+    });
+    const nextConfig = { ...modalitiesConfig };
+    for (const m of selectedModalities) {
+      if (nextConfig[m]) {
+        nextConfig[m] = { ...nextConfig[m], amount: redistributed[m] };
+      }
+    }
+    setModalitiesConfig(nextConfig);
+    applyModalitiesToInstallments(selectedModalities, nextConfig);
+  }, [totalAmount]);
 
   // Cálculo das parcelas
   const installments = useMemo(() => {
@@ -403,14 +430,24 @@ export function InstallmentPreviewTable({
   // Alterna uma modalidade nos chips superiores
   const handleToggleModality = (methodName: string) => {
     const wasMulti = selectedModalities.length > 1;
+    const isRemoving = selectedModalities.includes(methodName);
     let nextMethods: string[];
-    if (selectedModalities.includes(methodName)) {
+    if (isRemoving) {
       nextMethods = selectedModalities.filter((m) => m !== methodName);
     } else {
       nextMethods = [...selectedModalities, methodName];
     }
     setSelectedModalities(nextMethods);
     onModalitiesChange?.(nextMethods);
+
+    const nextEditedOrder = isRemoving
+      ? editedModalitiesOrder.filter((m) => m !== methodName)
+      : editedModalitiesOrder;
+    if (nextMethods.length <= 1) {
+      setEditedModalitiesOrder([]);
+    } else if (isRemoving) {
+      setEditedModalitiesOrder(nextEditedOrder);
+    }
 
     // Inicializa configuração da nova modalidade se necessário
     const nextConfig = { ...modalitiesConfig };
@@ -431,18 +468,49 @@ export function InstallmentPreviewTable({
         onCustomAmountsChange({});
         if (onCustomDatesChange) onCustomDatesChange({});
       }
-    } else if (!nextConfig[methodName]) {
-      // Divide valor restante igualmente
+    } else if (isRemoving && nextMethods.length > 1 && distribute) {
+      // Ao remover uma modalidade mantendo 2+, repassa o saldo liberado às restantes
+      const currentAmounts: Record<string, number> = {};
+      for (const m of nextMethods) currentAmounts[m] = nextConfig[m]?.amount || 0;
+      const redistributed = redistributeModalityAmounts({
+        totalAmount,
+        selectedModalities: nextMethods,
+        currentAmounts,
+        manuallyEdited: nextEditedOrder,
+      });
+      for (const m of nextMethods) {
+        nextConfig[m] = {
+          ...(nextConfig[m] || { method: m, installments: 1, account: defaultAccount || "" }),
+          amount: redistributed[m],
+        };
+      }
+    } else if (!isRemoving && nextMethods.length > 1) {
+      if (!wasMulti && nextMethods.length === 2) {
+        const prevOnly = selectedModalities[0];
+        if ((prevOnly === "PIX" || prevOnly === "Dinheiro") && nextConfig[prevOnly]) {
+          nextConfig[prevOnly] = {
+            ...nextConfig[prevOnly],
+            installments: 1,
+          };
+        }
+      }
+      // Calcula saldo restante automaticamente para a modalidade adicionada
       const currentSum = Object.entries(nextConfig)
         .filter(([k]) => nextMethods.includes(k) && k !== methodName)
         .reduce((sum, [, cfg]) => sum + (cfg.amount || 0), 0);
       const remaining = Math.max(0, Math.round((totalAmount - currentSum) * 100) / 100);
+      const prevCfg = nextConfig[methodName];
 
       nextConfig[methodName] = {
         method: methodName,
         amount: remaining,
-        installments: methodName === "PIX" || methodName === "Dinheiro" ? 1 : Math.max(2, n || 2),
-        account: defaultAccount || "",
+        installments:
+          methodName === "PIX" || methodName === "Dinheiro"
+            ? 1
+            : prevCfg?.installments ?? Math.max(2, n || 2),
+        account: prevCfg?.account || defaultAccount || "",
+        firstDate: prevCfg?.firstDate,
+        intervalDays: prevCfg?.intervalDays,
       };
     }
     setModalitiesConfig(nextConfig);
@@ -469,13 +537,49 @@ export function InstallmentPreviewTable({
       installments: Math.max(1, n || 2),
       account: defaultAccount || "",
     };
-    const nextConfig = {
+    const nextConfig: Record<string, ModalitySetting> = {
       ...modalitiesConfig,
       [methodName]: {
         ...currentCfg,
         ...patch,
       },
     };
+
+    if (selectedModalities.length > 1 && patch.amount !== undefined) {
+      const nextEditedOrder = [
+        ...editedModalitiesOrder.filter((m) => m !== methodName),
+        methodName,
+      ];
+      setEditedModalitiesOrder(nextEditedOrder);
+
+      if (distribute) {
+        const currentAmounts: Record<string, number> = {};
+        for (const m of selectedModalities) {
+          currentAmounts[m] = nextConfig[m]?.amount || 0;
+        }
+        const redistributed = redistributeModalityAmounts({
+          totalAmount,
+          selectedModalities,
+          currentAmounts,
+          editedMethod: methodName,
+          newAmount: patch.amount,
+          manuallyEdited: nextEditedOrder,
+        });
+        for (const m of selectedModalities) {
+          const baseCfg = nextConfig[m] || {
+            method: m,
+            amount: 0,
+            installments: m === "PIX" || m === "Dinheiro" ? 1 : 2,
+            account: defaultAccount || "",
+          };
+          nextConfig[m] = {
+            ...baseCfg,
+            amount: redistributed[m],
+          };
+        }
+      }
+    }
+
     setModalitiesConfig(nextConfig);
 
     if (selectedModalities.length === 1) {
@@ -520,7 +624,7 @@ export function InstallmentPreviewTable({
       };
       const count = Math.max(1, cfg.installments || 1);
       totalCount += count;
-      const pmt = Math.round((cfg.amount / count) * 100) / 100;
+      const pmt = Math.floor((cfg.amount * 100) / count) / 100;
 
       for (let i = 0; i < count; i++) {
         const instNum = currentInstIndex;
@@ -1011,6 +1115,7 @@ export function InstallmentPreviewTable({
                           type="number"
                           step="0.01"
                           min="0"
+                          aria-label={`Valor da modalidade ${mName}`}
                           className="h-7 text-xs mt-0.5"
                           value={cfg.amount || ""}
                           placeholder="0,00"
@@ -1244,7 +1349,7 @@ export function InstallmentPreviewTable({
       )}
 
       {/* Opção de redistribuição */}
-      {showInstallmentRows && !hasInterest && hasEdits && (
+      {showInstallmentRows && !hasInterest && (hasEdits || selectedModalities.length > 1) && (
         <div className="flex items-center gap-2 pt-0.5">
           <Checkbox
             id="distribute-diff"
@@ -1252,7 +1357,9 @@ export function InstallmentPreviewTable({
             onCheckedChange={(checked) => setDistribute(!!checked)}
           />
           <Label htmlFor="distribute-diff" className="text-xs text-muted-foreground cursor-pointer">
-            Distribuir diferença automaticamente nas demais parcelas
+            {selectedModalities.length > 1
+              ? "Distribuir saldo restante automaticamente entre as formas de pagamento e parcelas"
+              : "Distribuir diferença automaticamente nas demais parcelas"}
           </Label>
         </div>
       )}
