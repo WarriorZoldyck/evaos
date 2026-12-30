@@ -1740,6 +1740,161 @@ export type Database = {
         }
         Relationships: []
       }
+      clinic_whatsapp_connections: {
+        Row: {
+          access_token: string
+          clinic_user_id: string
+          connected: boolean
+          created_at: string
+          display_phone: string | null
+          graph_version: string
+          id: string
+          last_verified_at: string | null
+          phone_number_id: string
+          quality_rating: string | null
+          updated_at: string
+          verified_name: string | null
+          verify_token: string
+          waba_id: string
+          webhook_verified: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          access_token?: string
+          clinic_user_id: string
+          connected?: boolean
+          created_at?: string
+          display_phone?: string | null
+          graph_version?: string
+          id?: string
+          last_verified_at?: string | null
+          phone_number_id?: string
+          quality_rating?: string | null
+          updated_at?: string
+          verified_name?: string | null
+          verify_token?: string
+          waba_id?: string
+          webhook_verified?: boolean
+        }
+        Update: {
+          access_token?: string
+          clinic_user_id?: string
+          connected?: boolean
+          created_at?: string
+          display_phone?: string | null
+          graph_version?: string
+          id?: string
+          last_verified_at?: string | null
+          phone_number_id?: string
+          quality_rating?: string | null
+          updated_at?: string
+          verified_name?: string | null
+          verify_token?: string
+          waba_id?: string
+          webhook_verified?: boolean
+        }
+        Relationships: []
+      }
+      clinic_whatsapp_conversations: {
+        Row: {
+          archived: boolean
+          clinic_user_id: string
+          contact_name: string
+          created_at: string
+          id: string
+          last_message_at: string
+          lead_id: string | null
+          patient_id: string | null
+          phone: string
+          phone_digits: string
+          unread_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          archived?: boolean
+          clinic_user_id: string
+          contact_name?: string
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          lead_id?: string | null
+          patient_id?: string | null
+          phone?: string
+          phone_digits: string
+          unread_count?: number
+        }
+        Update: {
+          archived?: boolean
+          clinic_user_id?: string
+          contact_name?: string
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          lead_id?: string | null
+          patient_id?: string | null
+          phone?: string
+          phone_digits?: string
+          unread_count?: number
+        }
+        Relationships: []
+      }
+      clinic_whatsapp_messages: {
+        Row: {
+          author: string | null
+          body: string
+          clinic_user_id: string
+          contact_name: string | null
+          contact_phone: string | null
+          conversation_id: string
+          created_at: string
+          direction: string
+          error_message: string | null
+          id: string
+          message_type: string
+          status: string
+          wa_message_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          author?: string | null
+          body?: string
+          clinic_user_id: string
+          contact_name?: string | null
+          contact_phone?: string | null
+          conversation_id: string
+          created_at?: string
+          direction: string
+          error_message?: string | null
+          id?: string
+          message_type?: string
+          status?: string
+          wa_message_id?: string | null
+        }
+        Update: {
+          author?: string | null
+          body?: string
+          clinic_user_id?: string
+          contact_name?: string | null
+          contact_phone?: string | null
+          conversation_id?: string
+          created_at?: string
+          direction?: string
+          error_message?: string | null
+          id?: string
+          message_type?: string
+          status?: string
+          wa_message_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinic_whatsapp_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "clinic_whatsapp_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       closed_bill_cycles: {
         Row: {
           bank_account_id: string | null
