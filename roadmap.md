@@ -2,8 +2,10 @@
 
 ## AI credit outage
 - [x] Confirm Google prepayment exhaustion in WhatsApp logs; preserve the Google-primary configuration.
-- [ ] Test the managed fallback on definite payment rejection, including document/media preservation and no replay of other failures.
-- [ ] Deploy affected AI functions and verify a non-destructive connected request where a supported session is available.
+- [x] Test the managed fallback: 10 regressions pass, including media preservation and no replay of access denials/unknown failures; real text and synthetic-PDF inference succeed.
+- [x] Deploy all six consuming AI functions; live WhatsApp health succeeds and chat rejects invalid sessions.
+- [ ] Restore Google billing and replace the rejected Google key: logs show depleted prepayment; the native-key test reports a leaked-key denial. Key replacement was not approved.
+- [ ] Verify an authenticated WhatsApp/document interaction after Google recovery; the external project has no managed preview session.
 
 ## Expense installment regression
 - [x] Separate expense card/account selection from receipt terminal processing and preserve the chosen card across installments.
