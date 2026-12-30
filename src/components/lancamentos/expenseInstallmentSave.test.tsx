@@ -76,8 +76,9 @@ describe("complete expense installment submission", () => {
         open
         onClose={vi.fn()}
         onSave={vi.fn()}
+        onSaveMultiple={vi.fn()}
         onUpdate={onUpdate}
-        bankAccounts={[{ id: "bank-1", name: "Santander", type: "corrente" }]}
+        bankAccounts={[{ id: "bank-1", name: "Santander" }]}
         wallets={[]}
         suppliers={[]}
         clients={[]}
