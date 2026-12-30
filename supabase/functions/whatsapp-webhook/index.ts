@@ -6,6 +6,7 @@ import { buildBudgetMonthReport, formatBudgetMonthMessage } from "../_shared/bud
 import { buildPendingBudgetPreview } from "../_shared/budget-insight.ts";
 import { resolveContexts, buildAnalysisData, runAnalysis, runCfoReading, splitForWhatsApp } from "../_shared/eva-analysis.ts";
 import { fetchAiCompletions, getAiConfig } from "../_shared/ai-gateway.ts";
+import { evolutionSenderPhone } from "./sender.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -717,7 +718,7 @@ serve(async (req) => {
     }
 
     // Extract phone from remoteJid
-    phone = key?.remoteJid?.replace("@s.whatsapp.net", "") || "";
+    phone = evolutionSenderPhone(key);
     const remoteJid = key?.remoteJid || "";
     shouldAcknowledgeOnError = true;
 

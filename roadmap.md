@@ -1,5 +1,12 @@
 # Security hardening
 
+## December 30 WhatsApp recovery
+- [x] Identify seven unanswered messages from three clients in Evolution; none recorded in EVA today.
+- [x] Restore the Evolution handler; live diagnostics succeed and all 13 sender/AI-fallback tests pass.
+- [x] Recover six distinct requests as pending drafts: Renato 2, Érika 3, Sabrina 1; mark all seven original messages handled, including the repeated proof.
+- [x] Send outage/recovery messages to all three clients; Evolution confirms DELIVERY_ACK for each notice.
+- [ ] Érika must confirm the sorvete payment method and review its account/status before approval; all six drafts await client review and approval.
+
 ## AI credit outage
 - [x] Confirm Google prepayment exhaustion in WhatsApp logs; preserve the Google-primary configuration.
 - [x] Test the managed fallback: 10 regressions pass, including media preservation and no replay of access denials/unknown failures; real text and synthetic-PDF inference succeed.
